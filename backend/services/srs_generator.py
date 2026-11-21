@@ -15,6 +15,7 @@ import json
 import os
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -30,6 +31,14 @@ MAX_TOKENS = int(os.environ.get("DOCGEN_SRS_MAX_TOKENS", "8000"))
 # Sampling temperature. 0 is best for exact extraction; some newer models want their default.
 TEMPERATURE = float(os.environ.get("DOCGEN_SRS_TEMPERATURE", "0.0"))
 ATTEMPTS = 2
+# Prompt caching (Anthropic only): the rules, decisions and ALL input chunks go first and are
+# identical for every section, so after the first section they are read from the cache at a
+# fraction of the normal input price. Set DOCGEN_PROMPT_CACHE=0 to turn it off (for example if
+# a gateway rejects cache_control). CACHE_MAX_CHARS caps the shared chunk block.
+PROMPT_CACHE = os.environ.get("DOCGEN_PROMPT_CACHE", "1") != "0"
+CACHE_MAX_CHARS = int(os.environ.get("DOCGEN_SRS_CACHE_MAX_CHARS", "80000"))
+_CANONICAL_TYPE_ORDER = ("concept", "gui_input", "driver_input", "hardware_design")
+RETRY_REASON_PREFIX = "model output could not be read"
 
 
 class TextGenerator(Protocol):
@@ -60,6 +69,19 @@ def _format_chunks(chunks: list[InputChunk]) -> str:
     return "\n\n".join(parts)
 
 
+_RULES = """Rules:
+- Use only facts found in the INPUT CHUNKS or in the ENGINEER DECISIONS below. Never use outside knowledge about this device.
+- Write short, testable sentences ("The software shall ..." or "Capability to ...").
+- Return ONLY a JSON array. Each item: {"text": string, "label": "input" | "decision" | "general_rule" | "proposal", "chunk_ids": [integer], "decision_key": string or null}
+- label "input": cite every chunk id the sentence relies on (the number after C). Every number in the sentence must appear in a cited chunk.
+- label "decision": when an engineer decision answers the point, cite its key and use its value. Engineer decisions override the chunks.
+- label "general_rule": only for sentences that fit any device and contain no numbers.
+- label "proposal": for anything that seems needed but the inputs do not say. Never state it as a fact.
+- Do not introduce names of buttons, widgets, pages, files, classes or software items that do not appear in the chunks. Do not state a software item class (Class A, B or C) unless a chunk does.
+- Do not number the sentences. For tables write one sentence per row: "Column: value; Column: value".
+- If the inputs say nothing useful for this section, return []."""
+
+
 def build_prompt(
     recipe: SectionRecipe, chunks: list[InputChunk], decisions: dict[str, str]
 ) -> str:
@@ -70,17 +92,7 @@ Section: {recipe.id} {recipe.title}
 Form: {recipe.form}
 Style: {recipe.guidance}
 
-Rules:
-- Use only facts found in the INPUT CHUNKS or in the ENGINEER DECISIONS below. Never use outside knowledge about this device.
-- Write short, testable sentences ("The software shall ..." or "Capability to ...").
-- Return ONLY a JSON array. Each item: {{"text": string, "label": "input" | "decision" | "general_rule" | "proposal", "chunk_ids": [integer], "decision_key": string or null}}
-- label "input": cite every chunk id the sentence relies on (the number after C). Every number in the sentence must appear in a cited chunk.
-- label "decision": when an engineer decision answers the point, cite its key and use its value. Engineer decisions override the chunks.
-- label "general_rule": only for sentences that fit any device and contain no numbers.
-- label "proposal": for anything that seems needed but the inputs do not say. Never state it as a fact.
-- Do not introduce names of buttons, widgets, pages, files, classes or software items that do not appear in the chunks. Do not state a software item class (Class A, B or C) unless a chunk does.
-- Do not number the sentences. For tables write one sentence per row: "Column: value; Column: value".
-- If the inputs say nothing useful for this section, return [].
+{_RULES}
 
 ENGINEER DECISIONS:
 {decision_lines}
@@ -88,6 +100,51 @@ ENGINEER DECISIONS:
 INPUT CHUNKS:
 {_format_chunks(chunks)}
 """
+
+
+def _canonical_chunks(chunks: list[InputChunk], max_chars: int) -> list[InputChunk]:
+    """All typed chunks in one fixed order, so the cached prefix is identical for every section."""
+    order = {t: i for i, t in enumerate(_CANONICAL_TYPE_ORDER)}
+    ordered = sorted(chunks, key=lambda c: (order.get(c.input_type, len(order)), c.id))
+    out: list[InputChunk] = []
+    used = 0
+    for c in ordered:
+        if used + len(c.text) > max_chars and out:
+            break
+        out.append(c)
+        used += len(c.text)
+    return out
+
+
+def build_cached_prompt(
+    recipe: SectionRecipe,
+    chunks: list[InputChunk],
+    decisions: dict[str, str],
+    max_chars: int = CACHE_MAX_CHARS,
+) -> tuple[str, str]:
+    """Return (prefix, suffix). The prefix is the same for every section of one device
+    (rules, decisions, all chunks); only the suffix names the section."""
+    decision_lines = "\n".join(f"- {k}: {v}" for k, v in decisions.items()) or "(none)"
+    prefix = f"""You write one section of a Software Requirements Specification (SRS) for a medical device. The section is named at the end of this message.
+
+{_RULES}
+
+ENGINEER DECISIONS:
+{decision_lines}
+
+INPUT CHUNKS:
+{_format_chunks(_canonical_chunks(chunks, max_chars))}
+"""
+    types = ", ".join(recipe.input_types) or "(none)"
+    suffix = f"""
+Now write this section.
+Section: {recipe.id} {recipe.title}
+Form: {recipe.form}
+Style: {recipe.guidance}
+Use only chunks whose input type is one of: {types}. A statement that cites a chunk of another type is rejected.
+Return ONLY the JSON array.
+"""
+    return prefix, suffix
 
 
 def parse_statements(raw: str) -> list[Statement]:
@@ -173,11 +230,17 @@ def generate_section(
     if not selected:
         return _needs_input(recipe, "no input chunks of the required types")
 
-    prompt = build_prompt(recipe, selected, decisions)
+    cached = None
+    if PROMPT_CACHE and callable(getattr(llm, "generate_cached", None)):
+        cached = build_cached_prompt(recipe, chunks, decisions)
+    prompt = "" if cached else build_prompt(recipe, selected, decisions)
     statements: list[Statement] | None = None
     last_error = ""
     for _ in range(ATTEMPTS):
-        raw = llm.generate(prompt, MAX_TOKENS, TEMPERATURE)
+        if cached:
+            raw = llm.generate_cached(cached[0], cached[1], MAX_TOKENS, TEMPERATURE)
+        else:
+            raw = llm.generate(prompt, MAX_TOKENS, TEMPERATURE)
         try:
             statements = parse_statements(raw)
             break
@@ -203,19 +266,43 @@ def generate_section(
     return SectionDraft(section_id=recipe.id, title=recipe.title, statements=statements)
 
 
+def is_finished(draft: SectionDraft) -> bool:
+    """A saved section can be reused on resume unless the model reply was unreadable."""
+    if draft.status != "needs_input":
+        return True
+    reasons = [s.review_reason or "" for s in draft.statements]
+    return not any(r.startswith(RETRY_REASON_PREFIX) for r in reasons)
+
+
 def generate_srs_from_chunks(
     chunks: list[InputChunk],
     llm: TextGenerator,
     decisions: dict[str, str] | None = None,
     include_optional: bool = False,
     max_chars: int = MAX_INPUT_CHARS,
+    done: dict[str, SectionDraft] | None = None,
+    on_section: Callable[[SectionDraft], None] | None = None,
 ) -> list[SectionDraft]:
+    """Generate every section in order.
+
+    `done` holds sections saved by an earlier run; finished ones are reused and not sent to
+    the model again. `on_section` is called after each newly generated section so the caller
+    can save progress (a timeout later in the run then loses nothing).
+    """
     decisions = decisions or {}
+    done = done or {}
     available = {c.input_type for c in chunks}
-    return [
-        generate_section(r, chunks, decisions, llm, max_chars)
-        for r in recipes_for_device(available, include_optional)
-    ]
+    drafts: list[SectionDraft] = []
+    for r in recipes_for_device(available, include_optional):
+        saved = done.get(r.id)
+        if saved is not None and is_finished(saved):
+            drafts.append(saved)
+            continue
+        draft = generate_section(r, chunks, decisions, llm, max_chars)
+        drafts.append(draft)
+        if on_section is not None:
+            on_section(draft)
+    return drafts
 
 
 def summarize(drafts: list[SectionDraft]) -> dict:

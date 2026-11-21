@@ -86,3 +86,35 @@ def test_empty_response_raises_clear_error():
 
     with pytest.raises(RuntimeError, match="no text"):
         client.generate("hi")
+
+
+def test_generate_cached_marks_only_the_prefix_for_caching(monkeypatch):
+    seen = {}
+
+    def create(**kwargs):
+        seen.update(kwargs)
+        return SimpleNamespace(content=[_text_block("ok")], usage=None)
+
+    monkeypatch.setattr(settings, "anthropic_api_key", "sk-test")
+    monkeypatch.setenv("DOCGEN_PROMPT_CACHE", "1")
+    client = LLMClient(provider="anthropic", model="m")
+    client._get_client()
+    client._client.messages = SimpleNamespace(create=create)
+
+    assert client.generate_cached("PREFIX", "SUFFIX", 10, 0.0) == "ok"
+    blocks = seen["messages"][0]["content"]
+    assert blocks[0] == {"type": "text", "text": "PREFIX", "cache_control": {"type": "ephemeral"}}
+    assert blocks[1] == {"type": "text", "text": "SUFFIX"}
+
+
+def test_generate_cached_falls_back_when_not_anthropic_or_disabled(monkeypatch):
+    calls = []
+    client = LLMClient(provider="anthropic", model="m",
+                       generate_fn=lambda p, m, t: calls.append(p) or "plain")
+    assert client.generate_cached("A", "B") == "plain" and calls == ["AB"]
+
+    monkeypatch.setenv("DOCGEN_PROMPT_CACHE", "0")
+    calls.clear()
+    client2 = LLMClient(provider="anthropic", model="m",
+                        generate_fn=lambda p, m, t: calls.append(p) or "plain")
+    assert client2.generate_cached("A", "B") == "plain" and calls == ["AB"]

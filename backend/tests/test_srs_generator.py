@@ -116,3 +116,75 @@ def test_load_decisions_file(tmp_path):
     p = tmp_path / "d.json"
     p.write_text(json.dumps({"decisions": {"a": 1, "b": "two"}}), encoding="utf-8")
     assert load_decisions_file(p) == {"a": "1", "b": "two"}
+
+
+# ---- prompt caching and resume ----
+
+class CachingLLM(FakeLLM):
+    def __init__(self, *replies):
+        super().__init__(*replies)
+        self.cached_calls = []
+
+    def generate_cached(self, prefix, suffix, max_tokens=0, temperature=0.0):
+        self.cached_calls.append((prefix, suffix))
+        return self.replies[0]
+
+
+def test_cached_prefix_is_identical_for_every_section():
+    from services.srs_generator import build_cached_prompt
+    p3b, s3b = build_cached_prompt(RECIPE["3B"], CHUNKS, {"k": "v"})
+    p1, s1 = build_cached_prompt(RECIPE["1"], CHUNKS, {"k": "v"})
+    assert p3b == p1 and s3b != s1
+    assert "[C7]" in p3b and "[C8]" in p3b and "[C9]" in p3b   # all input types are in the prefix
+    assert "3B" in s3b and "[C7]" not in s3b
+
+
+def test_generate_section_uses_cached_path_when_available():
+    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    llm = CachingLLM(reply)
+    d = generate_section(RECIPE["1"], CHUNKS, {}, llm)
+    assert len(llm.cached_calls) == 1 and not llm.prompts
+    assert d.status == "generated" and not d.statements[0].needs_review
+
+
+def test_cached_path_still_rejects_chunks_of_other_types():
+    # section 7 reads gui_input only; citing the concept chunk (id 9) must be flagged
+    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    d = generate_section(RECIPE["7"], CHUNKS, {}, CachingLLM(reply))
+    assert d.statements[0].needs_review and "unknown chunk ids" in d.statements[0].review_reason
+
+
+def test_cache_can_be_turned_off(monkeypatch):
+    import services.srs_generator as g
+    monkeypatch.setattr(g, "PROMPT_CACHE", False)
+    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    llm = CachingLLM(reply)
+    generate_section(RECIPE["1"], CHUNKS, {}, llm)
+    assert not llm.cached_calls and len(llm.prompts) == 1
+
+
+def test_resume_reuses_finished_sections_and_reports_new_ones():
+    from schemas.srs import SectionDraft, Statement
+    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    first = FakeLLM(reply)
+    seen = []
+    full = generate_srs_from_chunks(CHUNKS, first, on_section=seen.append)
+    model_sections = [d.section_id for d in seen]
+    assert len(seen) <= len(full)
+
+    # pretend the run stopped after the first model-generated section
+    done = {seen[0].section_id: seen[0]}
+    second = FakeLLM(reply)
+    seen2 = []
+    again = generate_srs_from_chunks(CHUNKS, second, done=done, on_section=seen2.append)
+    assert [d.section_id for d in again] == [d.section_id for d in full]
+    assert seen[0].section_id not in [d.section_id for d in seen2]
+    assert len(second.prompts) == len(first.prompts) - 1
+
+
+def test_unreadable_section_is_retried_on_resume():
+    from services.srs_generator import is_finished
+    bad = generate_section(RECIPE["1"], CHUNKS, {}, FakeLLM("oops"))
+    assert bad.status == "needs_input" and not is_finished(bad)
+    empty = generate_section(RECIPE["1"], CHUNKS, {}, FakeLLM("[]"))
+    assert empty.status == "needs_input" and is_finished(empty)

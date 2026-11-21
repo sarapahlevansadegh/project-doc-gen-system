@@ -18,12 +18,15 @@ set ANTHROPIC_BASE_URL (without /v1) and ANTHROPIC_AUTH_TOKEN.
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from config import settings
+
+logger = logging.getLogger(__name__)
 
 
 LLMProvider = str
@@ -368,8 +371,63 @@ class LLMClient:
         )
 
 
+        _log_anthropic_usage(response)
         return _anthropic_text(response)
 
+    def generate_cached(
+        self,
+        prefix: str,
+        suffix: str,
+        max_tokens: int = 2000,
+        temperature: float = 0.3,
+    ) -> str:
+        """Like generate(prefix + suffix), but marks the prefix for prompt caching.
+
+        Put the text that repeats across calls in `prefix` and what changes in `suffix`.
+        Only the anthropic provider caches; every other provider (and a custom generate_fn)
+        gets the plain concatenated prompt. DOCGEN_PROMPT_CACHE=0 turns caching off.
+        """
+        if (
+            self._generate_fn
+            or self.provider != ANTHROPIC
+            or os.environ.get("DOCGEN_PROMPT_CACHE", "1") == "0"
+        ):
+            return self.generate(prefix + suffix, max_tokens, temperature)
+
+        response = self._get_client().messages.create(
+            model=self.model,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": prefix,
+                            "cache_control": {"type": "ephemeral"},
+                        },
+                        {"type": "text", "text": suffix},
+                    ],
+                }
+            ],
+        )
+        _log_anthropic_usage(response)
+        return _anthropic_text(response)
+
+
+def _log_anthropic_usage(response: Any) -> None:
+    """Log token counts so the real cost of each call can be measured."""
+    usage = getattr(response, "usage", None)
+    if usage is None:
+        return
+    logger.info(
+        "anthropic usage: input=%s output=%s cache_write=%s cache_read=%s",
+        getattr(usage, "input_tokens", None),
+        getattr(usage, "output_tokens", None),
+        getattr(usage, "cache_creation_input_tokens", None),
+        getattr(usage, "cache_read_input_tokens", None),
+    )
 
 
 def get_llm_client(
