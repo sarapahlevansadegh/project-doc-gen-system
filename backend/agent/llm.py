@@ -20,14 +20,15 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from config import settings
 
-logger = logging.getLogger(__name__)
 
+logger = logging.getLogger(__name__)
 
 LLMProvider = str
 
@@ -305,6 +306,64 @@ class LLMClient:
 
 
 
+    def _generate_ollama_native(
+        self,
+        prompt: str,
+        max_tokens: int,
+        temperature: float,
+    ) -> str:
+        """One call to Ollama's native /api/chat.
+
+        The OpenAI-compatible endpoint cannot switch "thinking" off or set the
+        context size. A thinking model can spend the whole token budget before
+        it answers, and a small default context silently cuts long prompts.
+        """
+
+        import httpx
+
+        base = settings.ollama_url.rstrip("/")
+
+        if base.endswith("/v1"):
+            base = base[: -len("/v1")]
+
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream": False,
+            "think": settings.ollama_think,
+            "options": {
+                "temperature": temperature,
+                "num_predict": max_tokens,
+                "num_ctx": settings.ollama_num_ctx,
+            },
+        }
+
+        started = time.monotonic()
+
+        response = httpx.post(
+            f"{base}/api/chat",
+            json=payload,
+            timeout=httpx.Timeout(
+                float(settings.llm_timeout_seconds),
+                connect=15.0,
+            ),
+        )
+        response.raise_for_status()
+
+        data = response.json()
+        text = ((data.get("message") or {}).get("content") or "").strip()
+
+        logger.info(
+            "ollama %s: %.1fs, prompt_tokens=%s, output_tokens=%s",
+            self.model,
+            time.monotonic() - started,
+            data.get("prompt_eval_count"),
+            data.get("eval_count"),
+        )
+
+        return text
+
+
     def generate(
         self,
         prompt: str,
@@ -315,6 +374,14 @@ class LLMClient:
 
         if self._generate_fn:
             return self._generate_fn(
+                prompt,
+                max_tokens,
+                temperature,
+            )
+
+
+        if self.provider == OLLAMA and settings.ollama_native_api:
+            return self._generate_ollama_native(
                 prompt,
                 max_tokens,
                 temperature,

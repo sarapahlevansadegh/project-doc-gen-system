@@ -59,6 +59,13 @@ class Settings(BaseSettings):
     
 
     ollama_url: str = "http://localhost:11434/v1"
+    # Native Ollama API (/api/chat) instead of the OpenAI-compatible endpoint.
+    # It is the only way to turn "thinking" off and to set the context size.
+    ollama_native_api: bool = False
+    ollama_think: bool = False
+    ollama_num_ctx: int = 16384
+    # Read timeout (seconds) of one native Ollama call.
+    llm_timeout_seconds: int = 600
 
     # --- CORS ---
     cors_origins: str = (
