@@ -25,7 +25,7 @@ from services.srs_validator import validate_statements
 
 # Input budget per section (characters). Lower it (env DOCGEN_SRS_MAX_CHARS) for providers
 # with a small tokens-per-minute limit; chunks that do not fit are reported, not hidden.
-MAX_INPUT_CHARS = int(os.environ.get("DOCGEN_SRS_MAX_CHARS", "30000"))
+MAX_INPUT_CHARS = int(os.environ.get("DOCGEN_SRS_MAX_CHARS", "60000"))
 # Output budget per section. Lower it (env DOCGEN_SRS_MAX_TOKENS) on a small provider balance.
 MAX_TOKENS = int(os.environ.get("DOCGEN_SRS_MAX_TOKENS", "8000"))
 # Sampling temperature. 0 is best for exact extraction; some newer models want their default.
@@ -39,6 +39,8 @@ PROMPT_CACHE = os.environ.get("DOCGEN_PROMPT_CACHE", "1") != "0"
 CACHE_MAX_CHARS = int(os.environ.get("DOCGEN_SRS_CACHE_MAX_CHARS", "80000"))
 _CANONICAL_TYPE_ORDER = ("concept", "gui_input", "driver_input", "hardware_design")
 RETRY_REASON_PREFIX = "model output could not be read"
+# Every "input" sentence must carry a quote copied from a cited chunk (see srs_validator).
+REQUIRE_QUOTES = os.environ.get("DOCGEN_SRS_REQUIRE_QUOTES", "1") != "0"
 
 
 class TextGenerator(Protocol):
@@ -72,13 +74,14 @@ def _format_chunks(chunks: list[InputChunk]) -> str:
 _RULES = """Rules:
 - Use only facts found in the INPUT CHUNKS or in the ENGINEER DECISIONS below. Never use outside knowledge about this device.
 - Write short, testable sentences ("The software shall ..." or "Capability to ...").
-- Return ONLY a JSON array. Each item: {"text": string, "label": "input" | "decision" | "general_rule" | "proposal", "chunk_ids": [integer], "decision_key": string or null}
-- label "input": cite every chunk id the sentence relies on (the number after C). Every number in the sentence must appear in a cited chunk.
+- Return ONLY a JSON array. Each item: {"text": string, "label": "input" | "decision" | "general_rule" | "proposal", "chunk_ids": [integer], "decision_key": string or null, "quote": string or null}
+- label "input": cite every chunk id the sentence relies on (the number after C). Every number in the sentence must appear in a cited chunk. Also give "quote": the exact words, copied letter for letter from one cited chunk (10 to 200 characters), that state the fact. A quote that is not in the chunk, or that is only a table header or a title, rejects the sentence.
 - label "decision": when an engineer decision answers the point, cite its key and use its value. Engineer decisions override the chunks.
-- label "general_rule": only for sentences that fit any device and contain no numbers.
+- label "general_rule": only for sentences that fit any device and contain no numbers. Ranges, default values, error messages and platform details (language, compiler, operating system, hardware) belong to one device: never label them general_rule and never invent them.
 - label "proposal": for anything that seems needed but the inputs do not say. Never state it as a fact.
 - Do not introduce names of buttons, widgets, pages, files, classes or software items that do not appear in the chunks. Do not state a software item class (Class A, B or C) unless a chunk does.
 - Do not number the sentences. For tables write one sentence per row: "Column: value; Column: value".
+- A table in the chunks that has a header but no data rows says nothing: do not write sentences from it.
 - If the inputs say nothing useful for this section, return []."""
 
 
@@ -173,10 +176,41 @@ def parse_statements(raw: str) -> list[Statement]:
             label=StatementLabel(label) if valid else StatementLabel.PROPOSAL,
             chunk_ids=[int(c) for c in item.get("chunk_ids") or []],
             decision_key=item.get("decision_key"),
+            quote=(str(item["quote"]) if item.get("quote") else None),
             needs_review=not valid,
             review_reason=None if valid else f"unknown label {label!r}",
         ))
     return out
+
+
+def salvage_statements(raw: str) -> list[Statement]:
+    """Statements that are complete in a reply cut off in the middle of the JSON array.
+
+    A long section can reach the output limit. The finished items before the cut are still
+    good, so they are kept instead of paying for the whole section again.
+    """
+    text = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL).strip()
+    start = text.find("[")
+    if start == -1:
+        return []
+    decoder = json.JSONDecoder()
+    items: list[dict] = []
+    pos = start + 1
+    while True:
+        while pos < len(text) and text[pos] in " \t\r\n,":
+            pos += 1
+        if pos >= len(text) or text[pos] != "{":
+            break
+        try:
+            item, pos = decoder.raw_decode(text, pos)
+        except ValueError:
+            break
+        if isinstance(item, dict):
+            items.append(item)
+    try:
+        return parse_statements(json.dumps(items))
+    except (ValueError, TypeError, AttributeError):
+        return []
 
 
 def _needs_input(recipe: SectionRecipe, reason: str) -> SectionDraft:
@@ -193,21 +227,35 @@ def _needs_input(recipe: SectionRecipe, reason: str) -> SectionDraft:
     )
 
 
+def _is_table(text: str) -> bool:
+    return sum(1 for line in text.splitlines() if line.lstrip().startswith("|")) >= 2
+
+
 def _select_chunks(
     recipe: SectionRecipe, chunks: list[InputChunk], max_chars: int
 ) -> tuple[list[InputChunk], int]:
+    """Pick the chunks of the recipe's input types that fit the character budget.
+
+    Everything fits in the normal case. When it does not, table chunks go first, because
+    ranges, defaults and error messages live in tables and a cut from the end of the
+    document used to drop exactly those. The kept chunks stay in reading order.
+    """
     order = {t: i for i, t in enumerate(recipe.input_types)}
     relevant = sorted(
         (c for c in chunks if c.input_type in order),
         key=lambda c: (order[c.input_type], c.id),
     )
-    selected: list[InputChunk] = []
+    if sum(len(c.text) for c in relevant) <= max_chars:
+        return relevant, 0
+    by_priority = sorted(relevant, key=lambda c: not _is_table(c.text))   # stable
+    keep: set[int] = set()
     used = 0
-    for c in relevant:
-        if used + len(c.text) > max_chars and selected:
-            break
-        selected.append(c)
+    for c in by_priority:
+        if used + len(c.text) > max_chars and keep:
+            continue          # too big for what is left; a smaller chunk may still fit
+        keep.add(c.id)
         used += len(c.text)
+    selected = [c for c in relevant if c.id in keep]
     return selected, len(relevant) - len(selected)
 
 
@@ -247,14 +295,26 @@ def generate_section(
         except (ValueError, TypeError, AttributeError) as exc:   # JSON or shape errors
             start = " ".join(raw.split())[:200]
             last_error = f"{exc}; reply began: {start!r}; reply length {len(raw)}"
+    cut_off = False
     if statements is None:
-        return _needs_input(recipe, f"model output could not be read: {last_error}")
+        statements = salvage_statements(raw)
+        if not statements:
+            return _needs_input(recipe, f"model output could not be read: {last_error}")
+        cut_off = True
     if not statements:
         return _needs_input(recipe, "the inputs say nothing for this section")
 
     statements = validate_statements(
-        statements, {c.id: c.text for c in selected}, decisions
+        statements, {c.id: c.text for c in selected}, decisions, require_quote=REQUIRE_QUOTES
     )
+    if cut_off:
+        statements.append(Statement(
+            text=f"The model reply was cut off; only {len(statements)} complete sentence(s) "
+                 "were recovered. This section is incomplete.",
+            label=StatementLabel.PROPOSAL,
+            needs_review=True,
+            review_reason="output truncated",
+        ))
     if skipped:
         statements.append(Statement(
             text=f"{skipped} input chunk(s) did not fit and were not used. "

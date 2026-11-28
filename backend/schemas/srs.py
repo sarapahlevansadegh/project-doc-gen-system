@@ -23,6 +23,7 @@ class Statement(BaseModel):
     label: StatementLabel
     chunk_ids: list[int] = Field(default_factory=list)
     decision_key: str | None = None
+    quote: str | None = None       # exact words copied from a cited chunk (label input)
     needs_review: bool = False
     review_reason: str | None = None
 

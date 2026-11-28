@@ -33,6 +33,10 @@ CHUNKS = [
 ]
 
 
+DUTY_QUOTE = "Duty Cycle: adjustable from 5% to 100% in 5% steps."
+LASER_QUOTE = "Laser Class: IV Class"
+
+
 def _json(*items):
     return json.dumps(list(items))
 
@@ -66,8 +70,10 @@ def test_section_without_matching_input_needs_input():
 
 def test_supported_and_unsupported_statements():
     reply = _json(
-        {"text": "Duty cycle shall be 5% to 100%.", "label": "input", "chunk_ids": [7]},
-        {"text": "Duty cycle shall be 10% to 90%.", "label": "input", "chunk_ids": [7]},
+        {"text": "Duty cycle shall be 5% to 100%.", "label": "input", "chunk_ids": [7],
+         "quote": DUTY_QUOTE},
+        {"text": "Duty cycle shall be 10% to 90%.", "label": "input", "chunk_ids": [7],
+         "quote": DUTY_QUOTE},
     )
     d = generate_section(RECIPE["3B"], CHUNKS, {}, FakeLLM(reply))
     assert [s.needs_review for s in d.statements] == [False, True]
@@ -75,7 +81,7 @@ def test_supported_and_unsupported_statements():
 
 
 def test_bad_json_is_retried_once_then_marked_needs_input():
-    good = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    good = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9], "quote": LASER_QUOTE})
     d = generate_section(RECIPE["1"], CHUNKS, {}, FakeLLM("oops", good))
     assert d.status == "generated"
     d2 = generate_section(RECIPE["1"], CHUNKS, {}, FakeLLM("oops"))
@@ -103,7 +109,7 @@ def test_decision_overrides_are_validated():
 
 def test_generate_srs_skips_driver_section_without_driver_input_and_summarizes():
     gui_only = [c for c in CHUNKS if c.input_type != "driver_input"]
-    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9], "quote": LASER_QUOTE})
     drafts = generate_srs_from_chunks(gui_only, FakeLLM(reply))
     assert "3A" not in [d.section_id for d in drafts]
     s = summarize(drafts)
@@ -140,7 +146,7 @@ def test_cached_prefix_is_identical_for_every_section():
 
 
 def test_generate_section_uses_cached_path_when_available():
-    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9], "quote": LASER_QUOTE})
     llm = CachingLLM(reply)
     d = generate_section(RECIPE["1"], CHUNKS, {}, llm)
     assert len(llm.cached_calls) == 1 and not llm.prompts
@@ -149,7 +155,7 @@ def test_generate_section_uses_cached_path_when_available():
 
 def test_cached_path_still_rejects_chunks_of_other_types():
     # section 7 reads gui_input only; citing the concept chunk (id 9) must be flagged
-    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9], "quote": LASER_QUOTE})
     d = generate_section(RECIPE["7"], CHUNKS, {}, CachingLLM(reply))
     assert d.statements[0].needs_review and "unknown chunk ids" in d.statements[0].review_reason
 
@@ -157,7 +163,7 @@ def test_cached_path_still_rejects_chunks_of_other_types():
 def test_cache_can_be_turned_off(monkeypatch):
     import services.srs_generator as g
     monkeypatch.setattr(g, "PROMPT_CACHE", False)
-    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9], "quote": LASER_QUOTE})
     llm = CachingLLM(reply)
     generate_section(RECIPE["1"], CHUNKS, {}, llm)
     assert not llm.cached_calls and len(llm.prompts) == 1
@@ -165,7 +171,7 @@ def test_cache_can_be_turned_off(monkeypatch):
 
 def test_resume_reuses_finished_sections_and_reports_new_ones():
     from schemas.srs import SectionDraft, Statement
-    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9], "quote": LASER_QUOTE})
     first = FakeLLM(reply)
     seen = []
     full = generate_srs_from_chunks(CHUNKS, first, on_section=seen.append)
@@ -188,3 +194,62 @@ def test_unreadable_section_is_retried_on_resume():
     assert bad.status == "needs_input" and not is_finished(bad)
     empty = generate_section(RECIPE["1"], CHUNKS, {}, FakeLLM("[]"))
     assert empty.status == "needs_input" and is_finished(empty)
+
+
+# ---------- quotes, chunk priority, truncated replies ----------
+
+def test_parse_reads_the_quote():
+    [s] = parse_statements(_json({"text": "A", "label": "input", "chunk_ids": [7], "quote": "q q"}))
+    assert s.quote == "q q"
+
+
+def test_input_sentence_without_a_quote_is_flagged_but_can_be_switched_off(monkeypatch):
+    import services.srs_generator as g
+    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    d = generate_section(RECIPE["1"], CHUNKS, {}, FakeLLM(reply))
+    assert d.statements[0].needs_review and "quote" in d.statements[0].review_reason
+    monkeypatch.setattr(g, "REQUIRE_QUOTES", False)
+    d = generate_section(RECIPE["1"], CHUNKS, {}, FakeLLM(reply))
+    assert not d.statements[0].needs_review
+
+
+def test_invented_error_messages_citing_an_empty_table_are_flagged():
+    header = "Error Messages\n| Description | Error Text | Audible Warning |\n| --- | --- | --- |"
+    chunks = [InputChunk(30, "gui_input", "Error Messages", header)]
+    reply = _json({
+        "text": "The software shall display an error message if the auto-threshold "
+                "procedure is initiated without a valid EMG signal.",
+        "label": "input", "chunk_ids": [30],
+        "quote": "| Description | Error Text | Audible Warning |",
+    })
+    d = generate_section(RECIPE["6"], chunks, {}, FakeLLM(reply))
+    assert d.statements[0].needs_review
+    assert d.statements[0].label is StatementLabel.PROPOSAL
+    assert "does not match" in d.statements[0].review_reason
+
+
+def test_tables_are_kept_first_when_the_inputs_do_not_fit():
+    from services.srs_generator import _select_chunks
+    table = "| Parameter | Range |\n| --- | --- |\n| Work Time | 1-20 s |"
+    chunks = [
+        InputChunk(1, "gui_input", "a", "x" * 60),
+        InputChunk(2, "gui_input", "b", "y" * 60),
+        InputChunk(3, "gui_input", "Parameters", table),
+    ]
+    selected, skipped = _select_chunks(RECIPE["7"], chunks, max_chars=130)
+    assert [c.id for c in selected] == [1, 3] and skipped == 1   # table kept, reading order
+    everything, none_skipped = _select_chunks(RECIPE["7"], chunks, max_chars=10_000)
+    assert [c.id for c in everything] == [1, 2, 3] and none_skipped == 0
+
+
+def test_a_reply_cut_off_in_the_middle_keeps_the_finished_sentences():
+    from services.srs_generator import salvage_statements
+    first = {"text": "Class IV laser.", "label": "input", "chunk_ids": [9], "quote": LASER_QUOTE}
+    cut = json.dumps([first, first])[:-25]        # the second item is cut in half
+    assert len(salvage_statements(cut)) == 1
+    assert salvage_statements("no json here") == []
+
+    d = generate_section(RECIPE["1"], CHUNKS, {}, FakeLLM(cut))
+    assert d.status == "generated"
+    assert not d.statements[0].needs_review
+    assert d.statements[-1].review_reason == "output truncated"

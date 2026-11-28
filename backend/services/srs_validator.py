@@ -54,6 +54,47 @@ def _unsupported_terms(text: str, evidence: Iterable[str]) -> list[str]:
     return sorted(t for key, t in found.items() if key and key not in haystack)
 
 
+_STOP_WORDS = frozenset("""shall software device allow allows provide provides display displays include
+includes support supports system user users page pages when with that this have been will must should
+also each every their there from into during using used than then only such other same both more most
+make makes made which where while does your upon about between within without least any all can may
+one two three four five six seven eight nine ten the and for are not has its column value""".split())
+
+MIN_QUOTE_CHARS = 12      # shorter than this proves nothing
+MIN_SHARED_WORDS = 2      # words the quote and the sentence must share
+
+
+def _content_words(text: str) -> set[str]:
+    """Meaningful words, cut to 5 letters so 'message' and 'messages' match."""
+    return {
+        w[:5] for w in re.findall(r"[a-z0-9]{4,}", text.lower()) if w not in _STOP_WORDS
+    }
+
+
+def _check_quote(statement: Statement, evidence: list[str]) -> str | None:
+    """Reason the quote does not back the sentence, or None when it does.
+
+    The quote must be copied from a cited chunk (so the model cannot cite a chunk it did
+    not read) and must share words with the sentence (so it cannot cite an unrelated line,
+    such as the header of an empty table).
+    """
+    quote = (statement.quote or "").strip()
+    if not quote:
+        return "no supporting quote from the cited chunks"
+    squashed = _squash(quote)
+    if len(squashed) < MIN_QUOTE_CHARS:
+        return "supporting quote is too short to prove anything"
+    if not any(squashed in _squash(e) for e in evidence):
+        return "supporting quote not found in the cited chunks"
+    wanted = min(MIN_SHARED_WORDS, len(_content_words(statement.text)))
+    if len(_content_words(quote) & _content_words(statement.text)) < wanted:
+        return "supporting quote does not match the sentence"
+    return None
+
+
+_DEVICE_VALUE = re.compile(r"\bdefault(?:s|ed)?\b", re.IGNORECASE)
+
+
 def _flag(statement: Statement, reason: str) -> Statement:
     return statement.model_copy(update={
         "label": StatementLabel.PROPOSAL,
@@ -73,6 +114,7 @@ def validate_statement(
     statement: Statement,
     chunks: Mapping[int, str],
     decisions: Mapping[str, str] | None = None,
+    require_quote: bool = False,
 ) -> Statement:
     decisions = decisions or {}
     if not statement.text.strip():
@@ -84,6 +126,10 @@ def validate_statement(
         unknown = [c for c in statement.chunk_ids if c not in chunks]
         if unknown:
             return _flag(statement, f"cites unknown chunk ids {unknown}")
+        if require_quote:
+            why = _check_quote(statement, [chunks[c] for c in statement.chunk_ids])
+            if why:
+                return _flag(statement, why)
         bad = _unsupported_numbers(
             statement.text, (chunks[c] for c in statement.chunk_ids)
         )
@@ -107,11 +153,14 @@ def validate_statement(
         return statement
 
     if statement.label is StatementLabel.GENERAL_RULE:
-        if extract_number_tokens(statement.text):
-            return statement.model_copy(update={
-                "needs_review": True,
-                "review_reason": "numbers in a general rule are not checked against inputs",
-            })
+        # Ranges, defaults and other values belong to one device. They come from an input
+        # chunk or an engineer decision, never from a "rule that fits any device".
+        if extract_number_tokens(statement.text) or _DEVICE_VALUE.search(statement.text):
+            return _flag(
+                statement,
+                "a general rule cannot hold device values (numbers or defaults); "
+                "cite an input chunk or an engineer decision",
+            )
         return statement
 
     # PROPOSAL: always waits for an engineer.
@@ -125,5 +174,6 @@ def validate_statements(
     statements: list[Statement],
     chunks: Mapping[int, str],
     decisions: Mapping[str, str] | None = None,
+    require_quote: bool = False,
 ) -> list[Statement]:
-    return [validate_statement(s, chunks, decisions) for s in statements]
+    return [validate_statement(s, chunks, decisions, require_quote) for s in statements]

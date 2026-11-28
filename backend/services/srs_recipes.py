@@ -45,7 +45,9 @@ SRS_RECIPES: tuple[SectionRecipe, ...] = (
         "2", "Physical characteristics and computing environment", GENERATE,
         ("hardware_design", "driver_input", "gui_input"), "table",
         "Table of code environment, compiler, operating system and hardware for each "
-        "software piece. Leave any cell the inputs do not state as needing engineer input.",
+        "software piece. Write only what a chunk states word for word. The code environment, "
+        "compiler, operating system and hardware of the software are often not in the "
+        "inputs: then return [] so an engineer supplies them. Never guess them.",
     ),
     SectionRecipe(
         "3A", "Driver software requirements", GENERATE,
@@ -73,8 +75,9 @@ SRS_RECIPES: tuple[SectionRecipe, ...] = (
     SectionRecipe(
         "6", "Software-driven error messages", GENERATE, ("gui_input", "driver_input"),
         "table",
-        "Table: description, error text, audible warning. If the inputs define no error "
-        "messages, say so in one sentence.",
+        "Table: description, error text, audible warning. Use only rows that a chunk lists "
+        "with their error text. An empty error-message table, or none at all, means the "
+        "inputs define no error messages: then return [] (never write messages of your own).",
     ),
     SectionRecipe(
         "7", "Security requirements", GENERATE, ("gui_input",), "bullets",

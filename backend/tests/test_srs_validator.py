@@ -46,13 +46,33 @@ def test_decision_statement():
     assert validate_statement(missing, CHUNKS, decisions).needs_review
 
 
-def test_general_rule_keeps_label_but_flags_numbers():
+def test_general_rule_with_numbers_or_defaults_becomes_a_proposal():
     plain = _s("The software shall display a title on every page.", StatementLabel.GENERAL_RULE)
     assert not validate_statement(plain, CHUNKS).needs_review
-    numeric = _s("The software shall boot in 10 seconds.", StatementLabel.GENERAL_RULE)
-    out = validate_statement(numeric, CHUNKS)
-    assert out.label is StatementLabel.GENERAL_RULE and out.needs_review
+    for text in ("The software shall boot in 10 seconds.",
+                 "The software shall use auto-calculated threshold as the default."):
+        out = validate_statement(_s(text, StatementLabel.GENERAL_RULE), CHUNKS)
+        assert out.label is StatementLabel.PROPOSAL and out.needs_review
 
+
+def test_quote_must_be_copied_from_a_cited_chunk_and_match_the_sentence():
+    text = "Peak power is up to 8 W for each of the 808 nm and 1064 nm diodes."
+    chunks = {2: text}
+
+    def check(quote):
+        s = _s("Peak power is up to 8 W for the 808 nm and 1064 nm diodes.",
+               StatementLabel.INPUT, chunk_ids=[2]).model_copy(update={"quote": quote})
+        return validate_statement(s, chunks, require_quote=True)
+
+    assert not check("Peak power is up to 8 W for each of the 808 nm").needs_review
+    assert not check("PEAK POWER is up to 8 W   for each of the 808 nm").needs_review
+    assert "no supporting quote" in check(None).review_reason
+    assert "too short" in check("8 W").review_reason
+    assert "not found" in check("Peak power is up to 9 W for each of the").review_reason
+    # without require_quote the old behaviour is kept
+    assert not validate_statement(
+        _s("Peak power is up to 8 W.", StatementLabel.INPUT, chunk_ids=[2]), chunks
+    ).needs_review
 
 def test_proposal_is_always_flagged_and_empty_text_too():
     p = _s("Add a second interlock.", StatementLabel.PROPOSAL)
