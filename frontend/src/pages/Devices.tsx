@@ -189,6 +189,17 @@ export default function Devices() {
     },
   });
 
+  const deleteDocumentMutation = useMutation({
+    mutationFn: devicesApi.removeDocument,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["devices"], exact: false });
+    },
+    onError: (err: unknown) => {
+      const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+      window.alert(typeof detail === "string" ? detail : "Could not remove the file.");
+    },
+  });
+
   const uploadMutation = useMutation({
     mutationFn: devicesApi.upload,
     onSuccess: () => {
@@ -408,7 +419,7 @@ export default function Devices() {
                   {device.documents && device.documents.length > 0 ? (
                     <ul className="space-y-1">
                       {device.documents.map((doc) => (
-                        <li key={doc.id} className="truncate" title={doc.filename}>
+                        <li key={doc.id} className="break-all" title={doc.filename}>
                           {doc.input_type && (
                             <span className="mr-1 rounded bg-blue-50 px-1.5 py-0.5 text-xs text-blue-700">
                               {INPUT_TYPE_LABELS[doc.input_type]}
@@ -434,6 +445,17 @@ export default function Devices() {
                               {doc.processing_status}
                             </span>
                           )}
+                          <button
+                            onClick={() => {
+                              if (window.confirm(`Remove "${doc.filename}" from this device?`)) {
+                                deleteDocumentMutation.mutate(doc.id);
+                              }
+                            }}
+                            disabled={deleteDocumentMutation.isPending}
+                            className="ml-2 text-xs text-red-600 hover:text-red-800 disabled:opacity-50"
+                          >
+                            Remove
+                          </button>
                         </li>
                       ))}
                       {duplicateInputTypes(device.documents).map((type) => (

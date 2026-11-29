@@ -5,6 +5,7 @@ import asyncio
 import logging
 import uuid
 from pathlib import Path
+from typing import Literal
 
 from api.deps import get_current_active_user, get_db, require_role
 from fastapi import APIRouter, Depends, HTTPException
@@ -13,10 +14,12 @@ from models.device import Device
 from models.device_document import DeviceDocument
 from models.document import GeneratedDocument
 from models.template import ReferenceDocument
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from rag.retriever import get_active_reference
-from services import generation_service
-from sqlalchemy import select
+from schemas.srs import SectionDraft
+from services import generation_runner, generation_service
+from services.srs_generator import summarize
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -43,6 +46,21 @@ class GenerateResponse(BaseModel):
     status: str
 
 
+class GenerateOutputsRequest(BaseModel):
+    device_id: uuid.UUID
+    outputs: list[Literal["srs", "sad", "sdlc"]] = Field(min_length=1)
+
+
+class OutputJobOut(BaseModel):
+    job_id: str
+    output_type: str
+    status: str
+
+
+class GenerateOutputsResponse(BaseModel):
+    jobs: list[OutputJobOut]
+
+
 class SectionOut(BaseModel):
     name: str
     content: str
@@ -55,6 +73,8 @@ class DocumentStatusOut(BaseModel):
     current_section: str | None
     result: list[SectionOut] | None
     error_message: str | None
+    output_type: str | None = None
+    summary: dict | None = None
 
 
 class DocumentHistoryOut(BaseModel):
@@ -63,6 +83,14 @@ class DocumentHistoryOut(BaseModel):
     status: str
     created_at: str | None
     completed_at: str | None
+    output_type: str | None = None
+
+
+def _schedule(coro) -> None:
+    task = asyncio.create_task(coro)
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+    task.add_done_callback(_log_generation_task_result)
 
 
 @documents_router.post("/generate", response_model=GenerateResponse, status_code=202)
@@ -109,14 +137,63 @@ async def generate_document(
     # run generation in the background using its OWN session (never the
     # request-scoped session, which is closed after we return 202)
     logger.info("Scheduling generation task for job_id=%s", job.id)
-    task = asyncio.create_task(
-        generation_service.run_generation(str(job.id))
-    )
-    _background_tasks.add(task)
-    task.add_done_callback(_background_tasks.discard)
-    task.add_done_callback(_log_generation_task_result)
+    _schedule(generation_service.run_generation(str(job.id)))
     logger.info("Task scheduled: job_id=%s", job.id)
     return GenerateResponse(job_id=str(job.id), status=job.status)
+
+
+@documents_router.post(
+    "/generate-outputs", response_model=GenerateOutputsResponse, status_code=202
+)
+async def generate_outputs(
+    payload: GenerateOutputsRequest,
+    db: AsyncSession = Depends(get_db),
+    _=Depends(require_role("admin", "engineer")),
+):
+    """Generate the selected outputs (SRS, SAD, SDLC) for a device, one by one.
+
+    Only the SRS is implemented; SAD and SDLC jobs come back as
+    ``not_implemented``. No reference document is involved.
+    """
+    device_exists = await db.scalar(
+        select(Device.id).where(Device.id == payload.device_id)
+    )
+    if device_exists is None:
+        raise HTTPException(status_code=404, detail="Device not found")
+
+    typed_inputs = await db.scalar(
+        select(func.count())
+        .select_from(DeviceDocument)
+        .where(
+            DeviceDocument.device_id == payload.device_id,
+            DeviceDocument.input_type.is_not(None),
+        )
+    )
+    if not typed_inputs:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "This device has no typed input files. "
+                "Upload its input files with a type first."
+            ),
+        )
+
+    jobs = await generation_runner.create_output_jobs(
+        db, payload.device_id, payload.outputs
+    )
+    runnable = [str(j.id) for j in jobs if j.status == "pending"]
+    if runnable:
+        logger.info("Scheduling outputs %s for device %s", runnable, payload.device_id)
+        _schedule(generation_runner.run_outputs(runnable))
+
+    return GenerateOutputsResponse(
+        jobs=[
+            OutputJobOut(
+                job_id=str(j.id), output_type=j.output_type or "", status=j.status
+            )
+            for j in jobs
+        ]
+    )
 
 
 def _log_generation_task_result(task: asyncio.Task) -> None:
@@ -124,6 +201,16 @@ def _log_generation_task_result(task: asyncio.Task) -> None:
         task.result()
     except Exception:
         logger.exception("Background document generation task failed")
+
+
+def _draft_summary(job: GeneratedDocument) -> dict | None:
+    if not job.result_drafts:
+        return None
+    try:
+        return summarize([SectionDraft(**d) for d in job.result_drafts])
+    except Exception:
+        logger.warning("Could not summarize drafts of job %s", job.id)
+        return None
 
 
 @documents_router.get("/{job_id}", response_model=DocumentStatusOut)
@@ -150,6 +237,8 @@ async def get_document_status(
         current_section=job.current_section,
         result=result,
         error_message=job.error_message,
+        output_type=job.output_type,
+        summary=_draft_summary(job),
     )
 
 
@@ -212,6 +301,7 @@ async def get_document_history(
             status=job.status,
             created_at=job.created_at.isoformat() if job.created_at else None,
             completed_at=job.completed_at.isoformat() if job.completed_at else None,
+            output_type=job.output_type,
         )
         for job in jobs
     ]

@@ -1,0 +1,236 @@
+[
+  {
+    "section_id": "4",
+    "title": "Parameters",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "Parameter: Work Time; Range: 1-20s; Step: 1s; Description: Duration of work periods.",
+        "label": "input",
+        "chunk_ids": [
+          553
+        ],
+        "decision_key": null,
+        "quote": "Work Time | 1-20s | 1s",
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Rest Time; Range: 0-20s; Step: 1s; Description: Duration of rest periods.",
+        "label": "input",
+        "chunk_ids": [
+          553
+        ],
+        "decision_key": null,
+        "quote": "Rest Time | 0-20s | 1s",
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: EMG Threshold; Range: 0-2000uv; Step: 1uv; Description: Threshold for EMG signal detection.",
+        "label": "input",
+        "chunk_ids": [
+          553
+        ],
+        "decision_key": null,
+        "quote": "EMG Threshold | 0-2000uv | 1uv",
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Release EMG Threshold; Range: 0-10uv; Step: 0.1uv; Description: Threshold for releasing EMG signal.",
+        "label": "input",
+        "chunk_ids": [
+          553
+        ],
+        "decision_key": null,
+        "quote": "Release EMG Threshold | 0-10uv | 0.1uv",
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Pressure Threshold; Range: 0 - 300mmHg; Step: 1mmHg; Description: Threshold for pressure measurement.",
+        "label": "input",
+        "chunk_ids": [
+          553
+        ],
+        "decision_key": null,
+        "quote": "Pressure Threshold | 0 - 300mmHg | 1mmHg",
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Trials; Range: 2-99; Step: 1; Description: Number of trials for the therapy session.",
+        "label": "proposal",
+        "chunk_ids": [
+          553
+        ],
+        "decision_key": null,
+        "quote": "Trials | 2-99 | 1",
+        "needs_review": true,
+        "review_reason": "supporting quote is too short to prove anything"
+      },
+      {
+        "text": "Parameter: Treatment Time; Range: 0-60min; Step: 1min; Description: Total duration of the treatment session.",
+        "label": "input",
+        "chunk_ids": [
+          553
+        ],
+        "decision_key": null,
+        "quote": "Treatment Time | 0-60min | 1min",
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: No. of Phases; Range: 1-20; Step: 1; Description: Number of phases in the therapy session.",
+        "label": "proposal",
+        "chunk_ids": [
+          553
+        ],
+        "decision_key": null,
+        "quote": "No. of Phases | 1-20 | 1",
+        "needs_review": true,
+        "review_reason": "supporting quote does not match the sentence"
+      },
+      {
+        "text": "Parameter: Smoothing; Range: 1-20; Step: 1; Description: Level of smoothing applied to the EMG signal.",
+        "label": "proposal",
+        "chunk_ids": [
+          553
+        ],
+        "decision_key": null,
+        "quote": "Smoothing | 1-20 | 1",
+        "needs_review": true,
+        "review_reason": "supporting quote does not match the sentence"
+      },
+      {
+        "text": "Parameter: Thickness; Range: 1-10; Step: 1; Description: Thickness of the EMG signal display.",
+        "label": "proposal",
+        "chunk_ids": [
+          553
+        ],
+        "decision_key": null,
+        "quote": "Thickness | 1-10 | 1",
+        "needs_review": true,
+        "review_reason": "supporting quote does not match the sentence"
+      },
+      {
+        "text": "Parameter: Work Time; Default Value: 5sec",
+        "label": "input",
+        "chunk_ids": [
+          554
+        ],
+        "decision_key": null,
+        "quote": "Work Time | 5sec",
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Rest Time; Default Value: 5sec",
+        "label": "input",
+        "chunk_ids": [
+          554
+        ],
+        "decision_key": null,
+        "quote": "Rest Time | 5sec",
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Threshold (EMG); Default Value: 150uv",
+        "label": "proposal",
+        "chunk_ids": [
+          554
+        ],
+        "decision_key": null,
+        "quote": "Threshold (EMG) | 150uv",
+        "needs_review": true,
+        "review_reason": "supporting quote not found in the cited chunks"
+      },
+      {
+        "text": "Parameter: Release Threshold; Default Value: 1.5uv",
+        "label": "input",
+        "chunk_ids": [
+          554
+        ],
+        "decision_key": null,
+        "quote": "Release Threshold | 1.5uv",
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Trials; Default Value: 5",
+        "label": "proposal",
+        "chunk_ids": [
+          554
+        ],
+        "decision_key": null,
+        "quote": "Trials | 5",
+        "needs_review": true,
+        "review_reason": "supporting quote is too short to prove anything"
+      },
+      {
+        "text": "Parameter: Treatment Time; Default Value: 10 min",
+        "label": "input",
+        "chunk_ids": [
+          554
+        ],
+        "decision_key": null,
+        "quote": "Treatment Time | 10 min",
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: No. of Phases; Default Value: 1",
+        "label": "proposal",
+        "chunk_ids": [
+          554
+        ],
+        "decision_key": null,
+        "quote": "No. of Phases | 1",
+        "needs_review": true,
+        "review_reason": "supporting quote is too short to prove anything"
+      },
+      {
+        "text": "Parameter: Smoothing; Default Value: 5",
+        "label": "proposal",
+        "chunk_ids": [
+          554
+        ],
+        "decision_key": null,
+        "quote": "Smoothing | 5",
+        "needs_review": true,
+        "review_reason": "supporting quote is too short to prove anything"
+      },
+      {
+        "text": "Parameter: Thickness; Default Value: 8",
+        "label": "proposal",
+        "chunk_ids": [
+          554
+        ],
+        "decision_key": null,
+        "quote": "Thickness | 8",
+        "needs_review": true,
+        "review_reason": "supporting quote is too short to prove anything"
+      },
+      {
+        "text": "Note: The EMG signal characteristics include low amplitude and high noise ratio, requiring careful amplification and filtering.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "quote": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "14 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "quote": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  }
+]

@@ -1,0 +1,47 @@
+
+{
+  "$schema": "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json",
+  "blocks": [
+    {
+      "type": "prompt",
+      "alignment": "left",
+      "segments": [
+        {
+          "type": "python",
+          "style": "powerline",
+          "powerline_symbol": " \uE0B0 ",
+          "foreground": "#ffffff",
+          "background": "#306998",
+          "properties": {
+            "display_mode": "always",
+            "fetch_virtual_env": true
+          }
+        },
+        {
+          "type": "path",
+          "style": "powerline",
+          "powerline_symbol": " \uE0B0 ",
+          "foreground": "#ffffff",
+          "background": "#e88c20"
+        },
+        {
+          "type": "git",
+          "style": "powerline",
+          "powerline_symbol": " \uE0B0 ",
+          "foreground": "#ffffff",
+          "background": "#00875a"
+        }
+      ]
+    },
+    {
+      "type": "rprompt",
+      "segments": [
+        {
+          "type": "executiontime",
+          "style": "plain",
+          "foreground": "#aaaaaa"
+        }
+      ]
+    }
+  ]
+}

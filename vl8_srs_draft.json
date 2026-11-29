@@ -1,0 +1,242 @@
+[
+  {
+    "section_id": "1",
+    "title": "Software purposes",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "2",
+    "title": "Physical characteristics and computing environment",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "3A",
+    "title": "Driver software requirements",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "3B",
+    "title": "GUI software requirements",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "4",
+    "title": "Parameters",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "5",
+    "title": "Interfaces requirements",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "6",
+    "title": "Software-driven error messages",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "7",
+    "title": "Security requirements",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "8",
+    "title": "Usability engineering requirements",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "9",
+    "title": "Requirements related to methods of operation",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "10",
+    "title": "User documentation to be developed",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "11",
+    "title": "Regularity requirements",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "12",
+    "title": "Applicable risk control measures",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "13",
+    "title": "User maintenance requirements",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: \"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. Or for one of the `X-Api-Key` or `Authorization` headers to be explicitly omitted\""
+      }
+    ]
+  },
+  {
+    "section_id": "14",
+    "title": "Data definition and database requirements",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "No specific requirement is needed.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      }
+    ]
+  },
+  {
+    "section_id": "15",
+    "title": "Installation and acceptance requirements at the operation and maintenance site",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "No specific requirement is needed.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      }
+    ]
+  }
+]

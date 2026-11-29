@@ -1,0 +1,1666 @@
+﻿=== backend file tree ===
+backend\app.py
+backend\check_user.py
+backend\check_users_docker.py
+backend\config.py
+backend\debug_repro_run.py
+backend\reset_password.py
+backend\reset_password_docker.py
+backend\reset_user_password.py
+backend\agent\llm.py
+backend\agent\prompts.py
+backend\agent\workflow.py
+backend\agent\__init__.py
+backend\api\deps.py
+backend\api\routes\auth.py
+backend\api\routes\devices.py
+backend\api\routes\documents.py
+backend\api\routes\health.py
+backend\api\routes\rag.py
+backend\api\routes\settings.py
+backend\api\routes\ws.py
+backend\api\routes\__init__.py
+backend\backend\reset_password_docker.py
+backend\core\database.py
+backend\core\middleware.py
+backend\core\security.py
+backend\db\migrations\env.py
+backend\db\migrations\versions\0001_initial.py
+backend\db\migrations\versions\0002_generation_job.py
+backend\db\migrations\versions\0003_document_version.py
+backend\db\migrations\versions\0004_users.py
+backend\db\migrations\versions\0005_cascade_device_delete.py
+backend\db\migrations\versions\0006_device_documents.py
+backend\db\migrations\versions\0007_device_document_sections.py
+backend\db\migrations\versions\0008_chunk_figure_refs.py
+backend\db\migrations\versions\0009_reference_bge_embedding.py
+backend\db\migrations\versions\0010_consolidate_reference_embedding.py
+backend\db\migrations\versions\0011_ontology_entities.py
+backend\db\migrations\versions\0012_generation_job_device_document.py
+backend\db\migrations\versions\0013_device_document_input_type.py
+backend\db\migrations\versions\2bab55827fa9_add_document_chunks_table_for_rag.py
+backend\db\migrations\versions\b1e9a7bf3114_add_document_chunks_table.py
+backend\models\device.py
+backend\models\device_document.py
+backend\models\document.py
+backend\models\document_chunk.py
+backend\models\ontology.py
+backend\models\template.py
+backend\models\user.py
+backend\models\__init__.py
+backend\ontology\extractor.py
+backend\ontology\schema.py
+backend\ontology\table_extractor.py
+backend\ontology\validator.py
+backend\ontology\__init__.py
+backend\rag\chunker.py
+backend\rag\chunk_service.py
+backend\rag\device_embedding_service.py
+backend\rag\embeddings.py
+backend\rag\extractor.py
+backend\rag\image_captioner.py
+backend\rag\image_extractor.py
+backend\rag\reference_bge_embedding.py
+backend\rag\retriever.py
+backend\rag\splitter.py
+backend\rag\__init__.py
+backend\schemas\auth.py
+backend\schemas\device.py
+backend\schemas\srs.py
+backend\scripts\build_fixture.py
+backend\scripts\demo_rag.py
+backend\scripts\diagnose_groq.py
+backend\scripts\env_check.py
+backend\scripts\eval_conflicts.py
+backend\scripts\list_devices.py
+backend\scripts\quick_diag.py
+backend\scripts\seed_demo.py
+backend\scripts\seed_reference.py
+backend\scripts\test_generation.py
+backend\services\auth.py
+backend\services\conflict_benchmark.py
+backend\services\conflict_service.py
+backend\services\cross_file_conflicts.py
+backend\services\device_document_parser.py
+backend\services\device_document_service.py
+backend\services\device_service.py
+backend\services\document_diff_planner.py
+backend\services\document_generator.py
+backend\services\docx_builder.py
+backend\services\figure_builder.py
+backend\services\generation_service.py
+backend\services\ontology_extraction_service.py
+backend\services\openai_compatible_llm.py
+backend\services\srs_generator.py
+backend\services\srs_inputs.py
+backend\services\srs_recipes.py
+backend\services\srs_template.py
+backend\services\srs_validator.py
+
+=== alembic versions (oldest to newest) ===
+0001_initial.py
+0002_generation_job.py
+0003_document_version.py
+0004_users.py
+0005_cascade_device_delete.py
+0007_device_document_sections.py
+0006_device_documents.py
+0008_chunk_figure_refs.py
+0009_reference_bge_embedding.py
+0010_consolidate_reference_embedding.py
+0011_ontology_entities.py
+2bab55827fa9_add_document_chunks_table_for_rag.py
+b1e9a7bf3114_add_document_chunks_table.py
+0012_generation_job_device_document.py
+0013_device_document_input_type.py
+
+=== backend\models\__init__.py ===
+from models.device import Device, DeviceAlarm, DeviceSpec, SerialCommand
+from models.device_document import DeviceDocument, DeviceDocumentSection
+from models.document import GeneratedDocument
+from models.template import DocumentTemplate, ReferenceDocument
+from models.document_chunk import DocumentChunk
+from models.ontology import OntologyEntity, OntologyRelationship
+
+=== backend\models\device.py ===
+import uuid
+from datetime import datetime
+
+from core.database import Base
+from models.device_document import DeviceDocument
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+
+class Device(Base):
+    __tablename__ = "devices"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    model: Mapped[str] = mapped_column(String(100), nullable=True)
+    document_code: Mapped[str] = mapped_column(String(50), nullable=True)
+    safety_class: Mapped[str] = mapped_column(String(10), default="B")
+    driver_version: Mapped[str] = mapped_column(String(50), nullable=True)
+    gui_version: Mapped[str] = mapped_column(String(50), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    specs: Mapped[list["DeviceSpec"]] = relationship(
+        back_populates="device", cascade="all, delete-orphan"
+    )
+    alarms: Mapped[list["DeviceAlarm"]] = relationship(
+        back_populates="device", cascade="all, delete-orphan"
+    )
+    commands: Mapped[list["SerialCommand"]] = relationship(
+        back_populates="device", cascade="all, delete-orphan"
+    )
+    documents: Mapped[list["DeviceDocument"]] = relationship(
+        back_populates="device", cascade="all, delete-orphan"
+    )
+
+
+class DeviceSpec(Base):
+    __tablename__ = "device_specs"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("devices.id"), nullable=False
+    )
+    category: Mapped[str] = mapped_column(String(100), nullable=False)
+    spec_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    spec_value: Mapped[str] = mapped_column(Text, nullable=False)
+    spec_unit: Mapped[str] = mapped_column(String(50), nullable=True)
+
+    device: Mapped["Device"] = relationship(back_populates="specs")
+
+
+class DeviceAlarm(Base):
+    __tablename__ = "device_alarms"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("devices.id"), nullable=False
+    )
+    priority: Mapped[str] = mapped_column(String(20), nullable=True)
+    condition: Mapped[str] = mapped_column(Text, nullable=False)
+    text_shown: Mapped[str] = mapped_column(Text, nullable=True)
+    indicator_light: Mapped[str] = mapped_column(String(100), nullable=True)
+    indicator_sound: Mapped[bool] = mapped_column(Boolean, default=False)
+    required_action: Mapped[str] = mapped_column(Text, nullable=True)
+    alarm_order: Mapped[int] = mapped_column(Integer, nullable=True)
+
+    device: Mapped["Device"] = relationship(back_populates="alarms")
+
+
+class SerialCommand(Base):
+    __tablename__ = "serial_commands"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("devices.id"), nullable=False
+    )
+    direction: Mapped[str] = mapped_column(String(20), nullable=True)
+    command_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=True)
+    laser_a_mapping: Mapped[str] = mapped_column(String(100), nullable=True)
+    laser_b_mapping: Mapped[str] = mapped_column(String(100), nullable=True)
+    command_order: Mapped[int] = mapped_column(Integer, nullable=True)
+
+    device: Mapped["Device"] = relationship(back_populates="commands")
+
+=== backend\models\device_document.py ===
+import uuid
+from datetime import datetime
+
+from core.database import Base
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+# s
+class DeviceDocument(Base):
+    """A file uploaded and attached to a device (any file type, any size)."""
+
+    __tablename__ = "device_documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("devices.id", ondelete="CASCADE"), nullable=False
+    )
+    filename: Mapped[str] = mapped_column(String(500), nullable=False)
+    storage_path: Mapped[str] = mapped_column(String(1000), nullable=False)
+    file_size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    content_type: Mapped[str] = mapped_column(String(255), nullable=True)
+    # Engineer-chosen role of this file for the device (see
+    # schemas.device.DeviceInputType). Null for files uploaded before
+    # migration 0013 or through the legacy "new device per file" upload.
+    input_type: Mapped[str] = mapped_column(String(30), nullable=True)
+    # Outcome of the structural parse: "parsed", "skipped" or "failed".
+    processing_status: Mapped[str] = mapped_column(String(30), nullable=True)
+    processing_note: Mapped[str] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    device: Mapped["Device"] = relationship(back_populates="documents")  # noqa: F821
+    sections: Mapped[list["DeviceDocumentSection"]] = relationship(
+        back_populates="document", cascade="all, delete-orphan"
+    )
+    chunks: Mapped[list["DocumentChunk"]] = relationship(
+        back_populates="device_document", cascade="all, delete-orphan"
+    )
+
+
+class DeviceDocumentSection(Base):
+    """Extracted structural section of an uploaded Device DOCX.
+
+    Mirrors ``models.template.DocumentTemplate`` (the reference-document
+    section table) but is keyed off ``device_documents`` instead of
+    ``reference_documents``. Populated by
+    ``services.device_document_parser.parse_and_store_sections`` right after
+    upload (Phase 2.5). Embeddings are intentionally left out here - turning
+    these rows into searchable RAG chunks (with a source_type marker so
+    retrieval can tell reference and device content apart) is Phase 3.5.
+    """
+
+    __tablename__ = "device_document_sections"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("device_documents.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    section_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    section_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    heading_level: Mapped[int] = mapped_column(Integer, default=1)
+    parent_section: Mapped[str] = mapped_column(String(255), nullable=True)
+    section_order: Mapped[int] = mapped_column(Integer, nullable=True)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    figure_refs: Mapped[list] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    document: Mapped["DeviceDocument"] = relationship(back_populates="sections")
+    
+    chunks: Mapped[list["DocumentChunk"]] = relationship(
+        back_populates="section", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (
+        Index("ix_device_document_sections_doc_order", "document_id", "section_order"),
+    )
+
+=== backend\models\document.py ===
+import uuid
+from datetime import datetime
+
+from core.database import Base
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+
+class GeneratedDocument(Base):
+    __tablename__ = "generated_documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("devices.id", ondelete="CASCADE"), nullable=False
+    )
+    reference_doc_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("reference_documents.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    # Explicit input binding (see db/migrations/versions/
+    # 0012_generation_job_device_document.py): nullable at the DB level for
+    # pre-migration rows, but required by GenerateRequest going forward - no
+    # job created after this migration should have this unset.
+    device_document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("device_documents.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    device_document_hash: Mapped[str] = mapped_column(String(64), nullable=True)
+    reference_doc_hash: Mapped[str] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(50), default="pending"
+    )  # pending, processing, completed, failed
+    progress_pct: Mapped[int] = mapped_column(Integer, default=0)
+    current_section: Mapped[str] = mapped_column(String(255), nullable=True)
+    result_sections: Mapped[dict] = mapped_column(JSONB, nullable=True)
+    file_path: Mapped[str] = mapped_column(Text, nullable=True)
+    generation_log: Mapped[str] = mapped_column(Text, nullable=True)
+    error_message: Mapped[str] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    completed_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+=== backend\models\document_chunk.py ===
+import uuid
+from datetime import datetime
+
+from core.database import Base
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import DateTime, ForeignKey, Integer, Text, text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+
+class DocumentChunk(Base):
+    """RAG-ready text chunk with embedding, derived from a device document section."""
+
+    __tablename__ = "document_chunks"
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=True
+    )
+
+    
+    section_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("device_document_sections.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    device_document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("device_documents.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    chunk_text: Mapped[str] = mapped_column(Text, nullable=False)
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    token_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    embedding: Mapped[list] = mapped_column(Vector(768), nullable=True)
+    # All figures belonging to this chunk's parent section (rel_id, alt_text,
+    # image_path, caption) - see rag/chunk_service.py. Direct link so a
+    # Phase 4 agent working from a chunk doesn't need an extra query through
+    # device_document_sections.figure_refs to find its images.
+    figure_refs: Mapped[list] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+
+    section: Mapped["DeviceDocumentSection"] = relationship(back_populates="chunks")  # noqa: F821
+    device_document: Mapped["DeviceDocument"] = relationship(back_populates="chunks")  # noqa: F821
+
+=== backend\models\ontology.py ===
+"""SQLAlchemy models for the Phase 3.5 ontology / knowledge-graph layer.
+
+Persists the output of ontology/extractor.py's extract_entities() /
+extract_relationships() (see that module's docstring - those are pure
+functions with no storage of their own). Scoped by device_id, not
+device_document_id, so a fact extracted from one document is comparable
+against a fact extracted from another document for the same device - see
+db/migrations/versions/0011_ontology_entities.py for the schema this
+mirrors and the reasoning behind that choice.
+
+NOTE: this file was missing from git (backend/.gitignore has a broad
+`models/` rule - see project memory). models/__init__.py, the ontology
+extraction service, and its tests all already import from here, so
+without this file the app fails to import at all. Use `git add -f` when
+committing this file.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from core.database import Base
+from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+
+class OntologyEntity(Base):
+    __tablename__ = "ontology_entities"
+    __table_args__ = (
+        UniqueConstraint(
+            "device_id", "entity_type", "value",
+            name="uq_ontology_entity_device_type_value",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("devices.id", ondelete="CASCADE"), nullable=False
+    )
+    entity_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    value: Mapped[str] = mapped_column(String(500), nullable=False)
+    source_chunk_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("document_chunks.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+
+
+class OntologyRelationship(Base):
+    __tablename__ = "ontology_relationships"
+    __table_args__ = (
+        UniqueConstraint(
+            "subject_id", "relation", "object_id",
+            name="uq_ontology_relationship_triple",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("devices.id", ondelete="CASCADE"), nullable=False
+    )
+    subject_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("ontology_entities.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    relation: Mapped[str] = mapped_column(String(100), nullable=False)
+    object_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("ontology_entities.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    source_chunk_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("document_chunks.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+
+=== backend\models\template.py ===
+import uuid
+from datetime import datetime
+from enum import Enum
+
+from core.database import Base
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+
+class SectionType(str, Enum):
+    TEXT = "TEXT"
+    TABLE = "TABLE"
+    FIGURE = "FIGURE"
+    REQUIREMENT = "REQUIREMENT"
+    INTERFACE = "INTERFACE"
+    ALARM = "ALARM"
+
+
+class ReferenceDocument(Base):
+    __tablename__ = "reference_documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    template_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    storage_path: Mapped[str] = mapped_column(Text, nullable=True)
+    section_count: Mapped[int] = mapped_column(Integer, default=0)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    embedding_model: Mapped[str] = mapped_column(String(255), nullable=False)
+    embedding_dimension: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class DocumentTemplate(Base):
+    """Stored document section (RAG chunk).
+
+    Conceptually this table holds *sections* of a reference document.
+    `DocumentSection` is provided as the preferred alias.
+    """
+
+    __tablename__ = "document_templates"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    template_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_doc_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("reference_documents.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    section_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    section_type: Mapped[str] = mapped_column(String(50), default=SectionType.TEXT.value)
+    heading_level: Mapped[int] = mapped_column(Integer, default=1)
+    parent_section: Mapped[str] = mapped_column(String(255), nullable=True)
+    section_order: Mapped[int] = mapped_column(Integer, nullable=True)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    figure_refs: Mapped[list] = mapped_column(JSONB, default=list)
+    # bge-base-en-v1.5 (768-dim) - same model/space as document_chunks.embedding
+    # (device documents), so reference sections and device chunks can be
+    # compared directly. See rag/reference_matching.py.
+    embedding: Mapped[list] = mapped_column(Vector(768), nullable=True)
+    embedding_model: Mapped[str] = mapped_column(String(255), nullable=True)
+    embedding_dimension: Mapped[int] = mapped_column(Integer, nullable=True)
+    meta_data: Mapped[dict] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        Index("ix_document_templates_source_order", "source_doc_id", "section_order"),
+    )
+
+
+# Preferred conceptual name for a stored document section.
+DocumentSection = DocumentTemplate
+
+
+=== backend\models\user.py ===
+import uuid
+from datetime import datetime
+
+from core.database import Base
+from sqlalchemy import Boolean, DateTime, String
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
+    full_name: Mapped[str] = mapped_column(String(255), nullable=True)
+    role: Mapped[str] = mapped_column(String(50), nullable=False, default="viewer")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+=== backend\rag\retriever.py ===
+"""Section-based RAG storage and retrieval."""
+from __future__ import annotations
+
+import uuid
+
+from config import settings
+from models.template import DocumentTemplate, ReferenceDocument
+from sqlalchemy import delete, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rag.embeddings import embed_text
+from rag.splitter import RagSection
+
+
+async def store_sections(
+    db: AsyncSession,
+    reference_doc_id,
+    template_name: str,
+    sections: list[RagSection],
+) -> int:
+    """Embed and persist extracted RAG sections for a reference document."""
+    count = 0
+    for sec in sections:
+        embedding = await embed_text(sec.content)
+        row = DocumentTemplate(
+            template_name=template_name,
+            source_doc_id=reference_doc_id,
+            section_name=sec.section_name,
+            section_type=sec.section_type,
+            heading_level=sec.heading_level,
+            parent_section=sec.parent_section,
+            section_order=sec.order,
+            content=sec.content,
+            figure_refs=sec.figure_refs,
+            embedding=embedding,
+            embedding_model=settings.embed_model,
+            embedding_dimension=settings.embed_dimension,
+        )
+        db.add(row)
+        count += 1
+
+    ref = await db.get(ReferenceDocument, reference_doc_id)
+    if ref is not None:
+        ref.section_count = count
+
+    await db.commit()
+    return count
+
+
+async def retrieve_similar_sections(
+    db: AsyncSession,
+    query: str,
+    k: int = 3,
+    reference_doc_id: str | None = None,
+) -> list[str]:
+    """Cosine similarity search over stored sections."""
+    query_embedding = await embed_text(query)
+    embedding_str = f"[{','.join(map(str, query_embedding))}]"
+
+    if reference_doc_id:
+        sql = text(
+            """
+            SELECT content, section_name,
+                   1 - (embedding <=> CAST(:embedding AS vector)) AS similarity
+            FROM document_templates
+            WHERE source_doc_id = :ref_id
+            ORDER BY embedding <=> CAST(:embedding AS vector)
+            LIMIT :k
+            """
+        )
+        result = await db.execute(
+            sql, {"embedding": embedding_str, "ref_id": reference_doc_id, "k": k}
+        )
+    else:
+        sql = text(
+            """
+            SELECT content, section_name,
+                   1 - (embedding <=> CAST(:embedding AS vector)) AS similarity
+            FROM document_templates
+            ORDER BY embedding <=> CAST(:embedding AS vector)
+            LIMIT :k
+            """
+        )
+        result = await db.execute(sql, {"embedding": embedding_str, "k": k})
+
+    return [row[0] for row in result.fetchall()]
+
+
+async def get_reference_document(
+    db: AsyncSession, reference_id: str
+) -> ReferenceDocument | None:
+    """Fetch a single reference document by id (None if missing/invalid)."""
+    try:
+        uid = uuid.UUID(reference_id)
+    except ValueError:
+        return None
+    result = await db.execute(
+        select(ReferenceDocument).where(ReferenceDocument.id == uid)
+    )
+    return result.scalar_one_or_none()
+
+
+async def get_active_reference(
+    db: AsyncSession,
+) -> ReferenceDocument | None:
+    """Return the currently active reference document, if any.
+
+    Orders by created_at + limit(1) instead of scalar_one_or_none(): normal
+    production flow (set_active_reference) only ever leaves one row active,
+    but ad-hoc or test-seeded data can still end up with more than one
+    is_active=True row, and this endpoint should degrade to "most recent"
+    rather than 500 with MultipleResultsFound.
+    """
+    result = await db.execute(
+        select(ReferenceDocument)
+        .where(ReferenceDocument.is_active.is_(True))
+        .order_by(ReferenceDocument.created_at.desc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
+async def set_active_reference(
+    db: AsyncSession, reference_id: str
+) -> ReferenceDocument:
+    """Mark one reference active, deactivating all others (only one active)."""
+    target = await get_reference_document(db, reference_id)
+    if target is None:
+        return None
+
+    others = await db.execute(
+        select(ReferenceDocument).where(ReferenceDocument.is_active.is_(True))
+    )
+    for ref in others.scalars().all():
+        if ref.id != target.id:
+            ref.is_active = False
+    target.is_active = True
+    await db.commit()
+    await db.refresh(target)
+    return target
+
+
+async def delete_reference(
+    db: AsyncSession, reference_id: str
+) -> bool:
+    """Delete a reference and its stored sections/embeddings.
+
+    Returns False if the reference does not exist. Child DocumentTemplate rows
+    are removed explicitly (also covered by the DB FK ON DELETE CASCADE) so the
+    operation is safe regardless of cascade configuration.
+    """
+    target = await get_reference_document(db, reference_id)
+    if target is None:
+        return False
+
+    await db.execute(
+        delete(DocumentTemplate).where(
+            DocumentTemplate.source_doc_id == target.id
+        )
+    )
+    await db.delete(target)
+    await db.commit()
+    return True
+
+=== backend\scripts\test_generation.py ===
+"""Full end-to-end document generation test.
+
+Uses real database, real LLM, real RAG.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "/app/backend")
+
+from agent.workflow import generate_document
+from core.database import AsyncSessionLocal
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logger = logging.getLogger(__name__)
+
+
+async def main() -> None:
+    device_id = os.getenv("TEST_DEVICE_ID")
+    reference_doc_id = os.getenv("TEST_REFERENCE_DOC_ID")
+
+    if not device_id or not reference_doc_id:
+        logger.error("Set TEST_DEVICE_ID and TEST_REFERENCE_DOC_ID env vars")
+        return
+
+    logger.info("Starting generation: device=%s reference=%s", device_id, reference_doc_id)
+
+    async with AsyncSessionLocal() as db:
+        try:
+            result = await generate_document(
+                db=db,
+                device_id=device_id,
+                reference_doc_id=reference_doc_id,
+            )
+            logger.info("SUCCESS: generated %d sections", len(result["sections"]))
+            for name, content in result["sections"].items():
+                logger.info("Section: %s (%d chars)", name, len(content))
+        except Exception as exc:
+            logger.error("FAILED: %s: %s", type(exc).__name__, exc)
+            import traceback
+            traceback.print_exc()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+
+=== backend\services\document_generator.py ===
+"""Phase 5: apply an approved section-level plan to the actual reference
+.docx and produce the final device-specific document.
+
+Deliberately re-plans each section from its full, unsplit text (via
+rag/extractor.py's LiveSection) rather than reusing services/
+document_diff_planner.py's already-computed /plan preview: that preview is
+built from rag/splitter.py's max_chars-split rows, which can slice one
+heading section into several overlapping "(part N)" pieces with no clean
+mapping back to specific paragraphs/table cells to edit. See LiveSection's
+docstring in rag/extractor.py for the full reasoning. This module reuses
+build_section_plan() itself (same prompt, same matching, same table
+guardrail already tested in test_document_diff_planner.py) - only the
+section granularity fed into it differs from the /plan endpoint's.
+
+Formatting note: only paragraph.text and cell.text are changed. python-docx
+collapses a paragraph to a single run in the paragraph's own default style
+when text is set this way, so run-level formatting mid-paragraph (e.g. one
+bolded word inside an otherwise-plain sentence) is not preserved -
+paragraph-level style, and all table/cell formatting, is untouched.
+Figures/images are copied through untouched; this module only ever
+addresses text and tables, matching document_diff_planner's own scope.
+"""
+from __future__ import annotations
+
+import hashlib
+import logging
+import re
+import uuid
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+
+from agent.llm import LLMClient, get_llm_client
+from config import settings
+from docx.table import Table
+from docx.text.paragraph import Paragraph
+from models.device_document import DeviceDocument
+from models.template import ReferenceDocument
+from rag.embeddings import embed_text
+from rag.extractor import LiveSection, extract_docx_live
+from services.device_document_service import _sanitize_filename
+from services.document_diff_planner import build_section_plan
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger(__name__)
+
+ProgressCallback = Callable[[dict], Awaitable[None]]
+
+
+def _sha256_file(path: str | Path) -> str:
+    """Hex digest of a file's exact bytes on disk, used to pin a generated
+    job's result to the precise reference/device-document content it was
+    built from (see generate_document_for_job)."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+class _SyntheticSection:
+    """Duck-typed stand-in for a DocumentTemplate row, holding a
+    LiveSection's full unsplit text - never persisted to document_templates.
+    build_section_plan() only ever reads .id/.section_name/.content/
+    .embedding off what it's given, so this is a safe substitute; see that
+    function's docstring.
+    """
+
+    def __init__(self, section_name: str, content: str, embedding: list[float]):
+        self.id = uuid.uuid4()
+        self.section_name = section_name
+        self.content = content
+        self.embedding = embedding
+
+
+def _apply_paragraphs(paragraphs: list[Paragraph], new_texts: list[str]) -> None:
+    """Replace paragraph text in place, one new_texts entry per existing
+    paragraph, in order.
+
+    If the model returned more paragraphs than the reference has, the
+    extra text is appended onto the last paragraph rather than dropped.
+    If it returned fewer, the remaining original paragraphs are left as-is
+    rather than blanked out - losing reference wording outright would be
+    worse than one paragraph occasionally not receiving an update.
+    """
+    n = min(len(paragraphs), len(new_texts))
+    for i in range(n):
+        paragraphs[i].text = new_texts[i]
+    if len(new_texts) > len(paragraphs) and paragraphs:
+        extra = " ".join(new_texts[len(paragraphs):])
+        paragraphs[-1].text = f"{paragraphs[-1].text} {extra}".strip()
+
+
+def _parse_markdown_table(markdown: str) -> list[list[str]]:
+    rows: list[list[str]] = []
+    for line in markdown.strip().splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if all(re.fullmatch(r"-{3,}", c) for c in cells):
+            continue  # markdown header-separator row
+        rows.append(cells)
+    return rows
+
+
+def _apply_table(table: Table, new_table_markdown: str) -> None:
+    """Write new cell text into the existing live Table, cell by cell,
+    matched by row/column index - only when the parsed replacement's shape
+    matches the existing table exactly. A shape mismatch means the model
+    restructured the table rather than updating values in place, which
+    can't be safely applied cell-by-cell; the table is left untouched
+    rather than guessing at a re-layout (same conservative rule
+    document_diff_planner's own guardrail already applies at plan time).
+    """
+    new_rows = _parse_markdown_table(new_table_markdown)
+    existing_rows = table.rows
+    if len(new_rows) != len(existing_rows):
+        logger.warning(
+            "Table row count mismatch (existing=%d, new=%d) - leaving table unchanged",
+            len(existing_rows), len(new_rows),
+        )
+        return
+    for row_idx, row in enumerate(existing_rows):
+        if len(row.cells) != len(new_rows[row_idx]):
+            logger.warning(
+                "Table column count mismatch on row %d - leaving table unchanged",
+                row_idx,
+            )
+            return
+    for row_idx, row in enumerate(existing_rows):
+        for col_idx, cell in enumerate(row.cells):
+            new_value = new_rows[row_idx][col_idx]
+            if cell.text.strip() != new_value:
+                cell.text = new_value
+
+
+async def _plan_and_apply_section(
+    db: AsyncSession,
+    section: LiveSection,
+    device_document_id: uuid.UUID,
+    llm: LLMClient,
+) -> tuple[bool, str]:
+    """Re-plan one LiveSection from its full text and apply the result
+    directly onto its live paragraph/table objects. Returns (changed, reason).
+    """
+    section_text = section.text
+    if not section_text:
+        return False, "Section has no content to compare"
+
+    embedding = await embed_text(section_text)
+    synthetic = _SyntheticSection(section.title, section_text, embedding)
+    plan = await build_section_plan(db, synthetic, device_document_id, llm)
+
+    if not plan.changed:
+        return False, plan.reason
+
+    paragraphs = [b for b in section.blocks if isinstance(b, Paragraph)]
+    tables = [b for b in section.blocks if isinstance(b, Table)]
+
+    if plan.new_paragraphs and paragraphs:
+        _apply_paragraphs(paragraphs, plan.new_paragraphs)
+    if plan.new_table_markdown and tables:
+        # A section rarely has more than one table; if it does, the same
+        # replacement markdown is applied to each - build_section_plan's
+        # prompt only ever describes "the section's table" singular, so a
+        # multi-table section isn't something the current prompt/response
+        # shape can address per-table anyway.
+        for table in tables:
+            _apply_table(table, plan.new_table_markdown)
+
+    return True, plan.reason
+
+
+async def generate_final_document(
+    db: AsyncSession,
+    reference_doc: ReferenceDocument,
+    device_document_id: uuid.UUID,
+    output_dir: Path | str | None = None,
+    llm: LLMClient | None = None,
+    progress_callback: ProgressCallback | None = None,
+) -> dict:
+    """Open reference_doc's actual .docx, re-plan and apply changes section
+    by section, and save a new file - the original reference file on disk
+    is never modified. Returns {"output_path": Path, "sections": {name: reason}}.
+    """
+    if not reference_doc.storage_path:
+        raise ValueError(f"Reference document {reference_doc.id} has no storage_path")
+
+    llm = llm or get_llm_client()
+    output_dir = Path(output_dir) if output_dir else Path(settings.generated_docs_path)
+
+    document, live_sections = extract_docx_live(reference_doc.storage_path)
+
+    sections_result: dict[str, str] = {}
+    total = len(live_sections) or 1
+    for index, section in enumerate(live_sections):
+        if progress_callback:
+            await progress_callback(
+                {
+                    "status": "processing",
+                    "section": section.title,
+                    "progress": int(index / total * 100),
+                    "message": f"Evaluating section: {section.title}",
+                }
+            )
+
+        changed, reason = await _plan_and_apply_section(
+            db, section, device_document_id, llm
+        )
+        sections_result[section.heading_path] = reason
+
+        if progress_callback:
+            await progress_callback(
+                {
+                    "status": "processing",
+                    "section": section.title,
+                    "progress": int((index + 1) / total * 100),
+                    "message": (
+                        f"Updated section: {section.title}"
+                        if changed
+                        else f"No change needed: {section.title}"
+                    ),
+                }
+            )
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    safe_base = _sanitize_filename(reference_doc.template_name) or "document"
+    output_path = output_dir / f"{safe_base}_generated_{uuid.uuid4().hex[:8]}.docx"
+    document.save(str(output_path))
+    logger.info(
+        "Generated final document %s (%d sections evaluated)",
+        output_path, len(live_sections),
+    )
+    return {"output_path": output_path, "sections": sections_result}
+
+
+async def generate_document_for_job(
+    db: AsyncSession,
+    device_id: uuid.UUID | str,
+    reference_doc_id: uuid.UUID | str,
+    device_document_id: uuid.UUID | str,
+    llm: LLMClient | None = None,
+    progress_callback: ProgressCallback | None = None,
+) -> dict:
+    """services/generation_service.py's entry point: load the exact
+    reference and device-document rows the caller pinned this job to, then
+    delegate to generate_final_document(). ``device_document_id`` is
+    required and validated against ``device_id`` here - no implicit
+    "most recently uploaded" resolution: see db/migrations/versions/
+    0012_generation_job_device_document.py for why that was unsafe (a
+    newer upload arriving between job creation and execution could
+    silently redirect generation to the wrong file).
+    """
+    device_id = uuid.UUID(str(device_id))
+    reference_doc_id = uuid.UUID(str(reference_doc_id))
+    device_document_id = uuid.UUID(str(device_document_id))
+
+    reference_doc = await db.get(ReferenceDocument, reference_doc_id)
+    if reference_doc is None:
+        raise ValueError(f"Reference document {reference_doc_id} not found")
+
+    device_document = await db.get(DeviceDocument, device_document_id)
+    if device_document is None or device_document.device_id != device_id:
+        raise ValueError(
+            f"Device document {device_document_id} not found for device {device_id}"
+        )
+
+    result = await generate_final_document(
+        db,
+        reference_doc,
+        device_document.id,
+        llm=llm,
+        progress_callback=progress_callback,
+    )
+    result["device_document_hash"] = _sha256_file(device_document.storage_path)
+    result["reference_doc_hash"] = _sha256_file(reference_doc.storage_path)
+    return result
+
+=== backend\services\docx_builder.py ===
+import re
+import uuid
+from pathlib import Path
+
+from config import settings
+from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt, RGBColor
+
+
+def set_cell_background(cell, color: str):
+    """Set cell background color."""
+    tc = cell._tc
+    tcPr = tc.get_or_add_tcPr()
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), color)
+    tcPr.append(shd)
+
+
+def add_heading(doc: Document, text: str, level: int):
+    """Add heading with consistent styling."""
+    heading = doc.add_heading(text, level=level)
+    run = heading.runs[0] if heading.runs else heading.add_run(text)
+    run.font.name = "Arial"
+    if level == 1:
+        run.font.size = Pt(16)
+        run.font.color.rgb = RGBColor(0x1F, 0x4E, 0x79)
+    elif level == 2:
+        run.font.size = Pt(13)
+        run.font.color.rgb = RGBColor(0x2E, 0x75, 0xB6)
+    else:
+        run.font.size = Pt(11)
+        run.font.color.rgb = RGBColor(0x2F, 0x54, 0x96)
+    return heading
+
+
+def add_paragraph(doc: Document, text: str):
+    """Add standard paragraph."""
+    p = doc.add_paragraph()
+    run = p.add_run(text)
+    run.font.name = "Arial"
+    run.font.size = Pt(11)
+    return p
+
+
+def add_cover_page(doc: Document, device_data: dict):
+    """Build the document cover page."""
+    # Title
+    title = doc.add_paragraph()
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = title.add_run("Software Architectural Design — Draft for Review")
+    run.font.name = "Arial"
+    run.font.size = Pt(24)
+    run.font.bold = True
+    run.font.color.rgb = RGBColor(0x1F, 0x4E, 0x79)
+
+    doc.add_paragraph()
+
+    # Device info
+    info_lines = [
+        f"Device Name: {device_data['name']}",
+        f"Software Safety Class: {device_data['safety_class']}",
+        f"Driver Software Version: {device_data.get('driver_version', '01')}",
+        f"GUI Software Version: {device_data.get('gui_version', '1.0.0')}",
+    ]
+    for line in info_lines:
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = p.add_run(line)
+        run.font.name = "Arial"
+        run.font.size = Pt(12)
+
+    notice = doc.add_paragraph()
+    notice.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    notice_run = notice.add_run(
+        "AI-assisted draft. Technical, quality, and regulatory review is required before release."
+    )
+    notice_run.font.name = "Arial"
+    notice_run.font.size = Pt(10)
+    notice_run.font.italic = True
+
+    doc.add_paragraph()
+
+    # Signature table
+    table = doc.add_table(rows=2, cols=6)
+    table.style = "Table Grid"
+    headers = ["Signature", "Date", "Approved by", "Confirmed by", "Prepared by", "Rev."]
+    for i, header in enumerate(headers):
+        cell = table.rows[0].cells[i]
+        cell.text = header
+        cell.paragraphs[0].runs[0].font.bold = True
+        set_cell_background(cell, "D5E8F0")
+
+    doc.add_page_break()
+
+
+def add_alarms_table(doc: Document, alarms: list):
+    """Alarms and warnings table."""
+    if not alarms:
+        add_paragraph(doc, "No alarms defined for this device.")
+        return
+
+    headers = ["No.", "Priority", "Condition", "Text Shown",
+               "Indicator", "Sound", "Required Action"]
+    table = doc.add_table(rows=1, cols=len(headers))
+    table.style = "Table Grid"
+
+    # header row
+    for i, header in enumerate(headers):
+        cell = table.rows[0].cells[i]
+        cell.text = header
+        cell.paragraphs[0].runs[0].font.bold = True
+        set_cell_background(cell, "D5E8F0")
+
+    # data rows
+    for j, alarm in enumerate(alarms):
+        row = table.add_row()
+        values = [
+            str(j + 1),
+            alarm.get("priority", ""),
+            alarm.get("condition", ""),
+            alarm.get("text_shown", ""),
+            alarm.get("indicator_light", ""),
+            "Yes" if alarm.get("indicator_sound") else "No",
+            alarm.get("required_action", ""),
+        ]
+        for i, value in enumerate(values):
+            row.cells[i].text = value or ""
+
+
+def build_document(output_data: dict) -> str:
+    """Build the final Word document."""
+    device_data = output_data["device_data"]
+    sections = output_data["sections"]
+
+    doc = Document()
+
+    # Page setup
+    section = doc.sections[0]
+    section.page_width = Inches(8.5)
+    section.page_height = Inches(11)
+    section.left_margin = Inches(1)
+    section.right_margin = Inches(1)
+    section.top_margin = Inches(1)
+    section.bottom_margin = Inches(1)
+
+# Cover page
+    add_cover_page(doc, device_data)
+
+    # Preserve every generated section in document order.
+    for section_name, content in sections.items():
+        match = re.match(r"^\s*(\d+(?:\.\d+)*)", section_name)
+        level = min(match.group(1).count(".") + 1, 3) if match else 1
+        add_heading(doc, section_name, level=level)
+        add_paragraph(doc, content)
+
+        if "gui software" in section_name.lower() and device_data.get("alarms"):
+            add_heading(doc, "Errors and Warnings Display", level=min(level + 1, 3))
+            add_alarms_table(doc, device_data["alarms"])
+
+    # Save file
+    output_path = Path(settings.generated_docs_path)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    file_id = str(uuid.uuid4())[:8]
+    device_name = device_data["name"].replace(" ", "_")
+    filename = f"{device_name}_{file_id}.docx"
+    filepath = output_path / filename
+
+    doc.save(str(filepath))
+    return str(filepath)
+
+=== backend\services\generation_service.py ===
+"""Generation job service.
+
+Owns the lifecycle of a document-generation job: create, status updates,
+progress tracking, and invoking the document generator. Stores generated
+sections on the job row so results are resumable/inspectable.
+
+_run_workflow() calls services/document_generator.py (Phase 5's edit-the-
+actual-reference-.docx approach, built on top of
+services/document_diff_planner.py's tested matching/prompt/guardrail
+logic), not the older agent/workflow.py + services/docx_builder.py path.
+That older path rebuilds a document from scratch via free-form LLM
+generation per section (no rule against changing the reference's wording,
+and no preservation of the original file's real Word formatting/tables/
+images) - it's being kept in the codebase in case it's ever useful for a
+different purpose, but this job pipeline no longer calls it.
+"""
+from __future__ import annotations
+
+import logging
+import traceback
+import uuid
+from datetime import datetime
+
+from agent.llm import GenerateFn, LLMClient
+from core.database import AsyncSessionLocal
+from models.document import GeneratedDocument
+from services import document_generator
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger(__name__)
+
+
+async def create_job(
+    db: AsyncSession, device_id: str, reference_doc_id: str, device_document_id: str
+) -> GeneratedDocument:
+    max_version = await db.scalar(
+        select(func.max(GeneratedDocument.version)).where(
+            GeneratedDocument.device_id == uuid.UUID(device_id)
+        )
+    )
+    next_version = (max_version or 0) + 1
+
+    job = GeneratedDocument(
+        id=uuid.uuid4(),
+        device_id=uuid.UUID(device_id),
+        reference_doc_id=uuid.UUID(reference_doc_id),
+        device_document_id=uuid.UUID(device_document_id),
+        status="pending",
+        progress_pct=0,
+        version=next_version,
+    )
+    db.add(job)
+    await db.commit()
+    await db.refresh(job)
+    return job
+
+
+async def get_job(db: AsyncSession, job_id: str) -> GeneratedDocument | None:
+    try:
+        uid = uuid.UUID(job_id)
+    except ValueError:
+        return None
+    result = await db.execute(select(GeneratedDocument).where(GeneratedDocument.id == uid))
+    return result.scalar_one_or_none()
+
+
+async def _emit_progress(
+    db: AsyncSession, job: GeneratedDocument, event: dict
+) -> None:
+    job.status = event.get("status", job.status)
+    if event.get("section") is not None:
+        job.current_section = event["section"]
+    if event.get("progress") is not None:
+        job.progress_pct = event["progress"]
+    await db.commit()
+
+
+async def run_generation(
+    job_id: str,
+    generate_fn: GenerateFn | None = None,
+    db_factory=AsyncSessionLocal,
+    job: GeneratedDocument | None = None,
+) -> None:
+    """Execute the workflow for a job in a dedicated background session.
+
+    The caller must NOT pass a request-scoped session: this coroutine opens
+    its own session via ``db_factory`` (defaulting to ``AsyncSessionLocal``)
+    so it can outlive the HTTP request that scheduled it. The job row is
+    reloaded by id inside that session; an in-memory ``job`` may be supplied
+    for tests instead of reloading from the database.
+    """
+    try:
+        logger.info("run_generation started: job_id=%s", job_id)
+        llm = LLMClient(generate_fn=generate_fn)
+        logger.info("LLMClient initialized: provider=%s model=%s", llm.provider, llm.model)
+
+        if job is not None:
+            async with db_factory() as db:
+                job.status = "processing"
+                await db.commit()
+                logger.info("Job status set to processing (in-memory job)")
+                await _run_workflow(db, job, llm)
+            logger.info("run_generation completed (in-memory job)")
+            return
+
+        async with db_factory() as db:
+            logger.info("Database session opened")
+            result = await db.execute(
+                select(GeneratedDocument).where(GeneratedDocument.id == uuid.UUID(job_id))
+            )
+            job = result.scalar_one_or_none()
+            if job is None:
+                logger.warning("Job not found: job_id=%s", job_id)
+                return
+            logger.info("Job loaded: job_id=%s device_id=%s reference_doc_id=%s", job.id, job.device_id, job.reference_doc_id)
+            job.status = "processing"
+            await db.commit()
+            logger.info("Job status set to processing")
+            await _run_workflow(db, job, llm)
+        logger.info("run_generation completed: job_id=%s", job_id)
+    except Exception:
+        logger.error("run_generation failed: job_id=%s", job_id)
+        traceback.print_exc()
+        raise
+
+
+async def _run_workflow(
+    db: AsyncSession, job: GeneratedDocument, llm: LLMClient
+) -> None:
+    """Run document_generator's Phase 5 pipeline for ``job`` and persist
+    progress/result."""
+    async def progress_callback(event: dict) -> None:
+        await _emit_progress(db, job, event)
+
+    try:
+        result = await document_generator.generate_document_for_job(
+            db,
+            device_id=job.device_id,
+            reference_doc_id=job.reference_doc_id,
+            device_document_id=job.device_document_id,
+            llm=llm,
+            progress_callback=progress_callback,
+        )
+        job.result_sections = result["sections"]
+        job.file_path = str(result["output_path"])
+        job.device_document_hash = result["device_document_hash"]
+        job.reference_doc_hash = result["reference_doc_hash"]
+        logger.info(
+            "Document generation completed: sections=%s file_path=%s",
+            len(job.result_sections), job.file_path,
+        )
+
+        job.status = "completed"
+        job.progress_pct = 100
+        job.current_section = None
+        job.completed_at = datetime.utcnow()
+        await db.commit()
+        logger.info("Job completed successfully: job_id=%s", job.id)
+    except Exception as exc:
+        logger.error("_run_workflow failed: job_id=%s error=%s", job.id, exc)
+        traceback.print_exc()
+        job.status = "failed"
+        job.error_message = str(exc)
+        await db.commit()
+        raise
+
+=== backend\services\srs_generator.py ===
+"""Section-by-section SRS draft generation.
+
+Pure code around an LLM object that has
+``generate(prompt, max_tokens, temperature) -> str`` (agent.llm.LLMClient
+fits, and tests pass a fake). Database access lives in srs_inputs.py.
+
+For each section recipe the generator gives the model the device's input
+chunks (numbered, so it can cite them) and the engineer decisions, asks for
+a JSON list of labelled statements, and runs the result through
+srs_validator so a claim without evidence becomes a flagged proposal.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from collections import Counter
+from dataclasses import dataclass
+from typing import Protocol
+
+from schemas.srs import SectionDraft, Statement, StatementLabel
+from services.srs_recipes import FIXED_TEXT, SectionRecipe, recipes_for_device
+from services.srs_validator import validate_statements
+
+# Input budget per section (characters). Lower it (env DOCGEN_SRS_MAX_CHARS) for providers
+# with a small tokens-per-minute limit; chunks that do not fit are reported, not hidden.
+MAX_INPUT_CHARS = int(os.environ.get("DOCGEN_SRS_MAX_CHARS", "30000"))
+# Output budget per section. Lower it (env DOCGEN_SRS_MAX_TOKENS) on a small provider balance.
+MAX_TOKENS = int(os.environ.get("DOCGEN_SRS_MAX_TOKENS", "8000"))
+# Sampling temperature. 0 is best for exact extraction; some newer models want their default.
+TEMPERATURE = float(os.environ.get("DOCGEN_SRS_TEMPERATURE", "0.0"))
+ATTEMPTS = 2
+
+
+class TextGenerator(Protocol):
+    def generate(self, prompt: str, max_tokens: int = ..., temperature: float = ...) -> str: ...
+
+
+@dataclass(frozen=True)
+class InputChunk:
+    id: int
+    input_type: str
+    section_name: str | None
+    text: str
+
+
+def load_decisions_file(path) -> dict[str, str]:
+    """Read {"decisions": {key: value}} written by the engineer's decisions."""
+    from pathlib import Path
+
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return {str(k): str(v) for k, v in data["decisions"].items()}
+
+
+def _format_chunks(chunks: list[InputChunk]) -> str:
+    parts = []
+    for c in chunks:
+        where = f"{c.input_type} / {c.section_name}" if c.section_name else c.input_type
+        parts.append(f"[C{c.id}] ({where})\n{c.text}")
+    return "\n\n".join(parts)
+
+
+def build_prompt(
+    recipe: SectionRecipe, chunks: list[InputChunk], decisions: dict[str, str]
+) -> str:
+    decision_lines = "\n".join(f"- {k}: {v}" for k, v in decisions.items()) or "(none)"
+    return f"""You write one section of a Software Requirements Specification (SRS) for a medical device.
+
+Section: {recipe.id} {recipe.title}
+Form: {recipe.form}
+Style: {recipe.guidance}
+
+Rules:
+- Use only facts found in the INPUT CHUNKS or in the ENGINEER DECISIONS below. Never use outside knowledge about this device.
+- Write short, testable sentences ("The software shall ..." or "Capability to ...").
+- Return ONLY a JSON array. Each item: {{"text": string, "label": "input" | "decision" | "general_rule" | "proposal", "chunk_ids": [integer], "decision_key": string or null}}
+- label "input": cite every chunk id the sentence relies on (the number after C). Every number in the sentence must appear in a cited chunk.
+- label "decision": when an engineer decision answers the point, cite its key and use its value. Engineer decisions override the chunks.
+- label "general_rule": only for sentences that fit any device and contain no numbers.
+- label "proposal": for anything that seems needed but the inputs do not say. Never state it as a fact.
+- Do not introduce names of buttons, widgets, pages, files, classes or software items that do not appear in the chunks. Do not state a software item class (Class A, B or C) unless a chunk does.
+- Do not number the sentences. For tables write one sentence per row: "Column: value; Column: value".
+- If the inputs say nothing useful for this section, return [].
+
+ENGINEER DECISIONS:
+{decision_lines}
+
+INPUT CHUNKS:
+{_format_chunks(chunks)}
+"""
+
+
+def parse_statements(raw: str) -> list[Statement]:
+    text = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL).strip()  # reasoning models
+    fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", text, re.DOTALL)
+    if fence:
+        text = fence.group(1)
+    try:
+        data = json.loads(text)
+    except ValueError:
+        # the model may add a sentence before or after the array
+        start, end = text.find("["), text.rfind("]")
+        if start == -1 or end <= start:
+            raise
+        data = json.loads(text[start : end + 1])
+    if isinstance(data, dict):
+        data = data.get("statements", [])
+    if not isinstance(data, list):
+        raise ValueError("expected a JSON array of statements")
+    out: list[Statement] = []
+    for item in data:
+        label = item.get("label")
+        valid = label in {m.value for m in StatementLabel}
+        out.append(Statement(
+            text=str(item.get("text", "")),
+            label=StatementLabel(label) if valid else StatementLabel.PROPOSAL,
+            chunk_ids=[int(c) for c in item.get("chunk_ids") or []],
+            decision_key=item.get("decision_key"),
+            needs_review=not valid,
+            review_reason=None if valid else f"unknown label {label!r}",
+        ))
+    return out
+
+
+def _needs_input(recipe: SectionRecipe, reason: str) -> SectionDraft:
+    return SectionDraft(
+        section_id=recipe.id,
+        title=recipe.title,
+        status="needs_input",
+        statements=[Statement(
+            text="No usable input for this section. Engineer input is required.",
+            label=StatementLabel.PROPOSAL,
+            needs_review=True,
+            review_reason=reason,
+        )],
+    )
+
+
+def _select_chunks(
+    recipe: SectionRecipe, chunks: list[InputChunk], max_chars: int
+) -> tuple[list[InputChunk], int]:
+    order = {t: i for i, t in enumerate(recipe.input_types)}
+    relevant = sorted(
+        (c for c in chunks if c.input_type in order),
+        key=lambda c: (order[c.input_type], c.id),
+    )
+    selected: list[InputChunk] = []
+    used = 0
+    for c in relevant:
+        if used + len(c.text) > max_chars and selected:
+            break
+        selected.append(c)
+        used += len(c.text)
+    return selected, len(relevant) - len(selected)
+
+
+def generate_section(
+    recipe: SectionRecipe,
+    chunks: list[InputChunk],
+    decisions: dict[str, str],
+    llm: TextGenerator,
+    max_chars: int = MAX_INPUT_CHARS,
+) -> SectionDraft:
+    if recipe.mode == FIXED_TEXT:
+        return SectionDraft(
+            section_id=recipe.id,
+            title=recipe.title,
+            statements=[Statement(text=recipe.fixed_text or "",
+                                  label=StatementLabel.GENERAL_RULE)],
+        )
+
+    selected, skipped = _select_chunks(recipe, chunks, max_chars)
+    if not selected:
+        return _needs_input(recipe, "no input chunks of the required types")
+
+    prompt = build_prompt(recipe, selected, decisions)
+    statements: list[Statement] | None = None
+    last_error = ""
+    for _ in range(ATTEMPTS):
+        raw = llm.generate(prompt, MAX_TOKENS, TEMPERATURE)
+        try:
+            statements = parse_statements(raw)
+            break
+        except (ValueError, TypeError, AttributeError) as exc:   # JSON or shape errors
+            start = " ".join(raw.split())[:200]
+            last_error = f"{exc}; reply began: {start!r}; reply length {len(raw)}"
+    if statements is None:
+        return _needs_input(recipe, f"model output could not be read: {last_error}")
+    if not statements:
+        return _needs_input(recipe, "the inputs say nothing for this section")
+
+    statements = validate_statements(
+        statements, {c.id: c.text for c in selected}, decisions
+    )
+    if skipped:
+        statements.append(Statement(
+            text=f"{skipped} input chunk(s) did not fit and were not used. "
+                 "This section may be incomplete.",
+            label=StatementLabel.PROPOSAL,
+            needs_review=True,
+            review_reason="input truncated",
+        ))
+    return SectionDraft(section_id=recipe.id, title=recipe.title, statements=statements)
+
+
+def generate_srs_from_chunks(
+    chunks: list[InputChunk],
+    llm: TextGenerator,
+    decisions: dict[str, str] | None = None,
+    include_optional: bool = False,
+    max_chars: int = MAX_INPUT_CHARS,
+) -> list[SectionDraft]:
+    decisions = decisions or {}
+    available = {c.input_type for c in chunks}
+    return [
+        generate_section(r, chunks, decisions, llm, max_chars)
+        for r in recipes_for_device(available, include_optional)
+    ]
+
+
+def summarize(drafts: list[SectionDraft]) -> dict:
+    labels: Counter[str] = Counter()
+    review = 0
+    for d in drafts:
+        for s in d.statements:
+            labels[s.label.value] += 1
+            review += s.needs_review
+    return {
+        "sections": len(drafts),
+        "sections_needing_input": sum(d.status == "needs_input" for d in drafts),
+        "statements": sum(labels.values()),
+        "by_label": dict(labels),
+        "needs_review": review,
+    }
+
+=== backend endpoints (openapi paths) ===
+(could not read openapi.json: The operation has timed out.)

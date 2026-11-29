@@ -19,6 +19,8 @@ export const devicesApi = {
   update: (id: string, payload: DeviceUpdate) =>
     api.patch<Device>(`/devices/${id}`, payload).then((r) => r.data),
   remove: (id: string) => api.delete(`/devices/${id}`).then((r) => r.data),
+  removeDocument: (documentId: string) =>
+    api.delete(`/devices/documents/${documentId}`).then((r) => r.data),
   upload: (file: File) => {
     const form = new FormData();
     form.append("file", file);
@@ -70,6 +72,36 @@ export const referencesApi = {
     api.get<ReferenceSection[]>(`/rag/reference/${id}/sections`).then((r) => r.data),
 };
 
+export type OutputKey = "srs" | "sad" | "sdlc";
+
+export interface OutputJob {
+  job_id: string;
+  output_type: OutputKey;
+  status: string;
+}
+
+export interface GenerateOutputsResponse {
+  jobs: OutputJob[];
+}
+
+export interface JobSummary {
+  sections: number;
+  sections_needing_input: number;
+  statements: number;
+  by_label: Record<string, number>;
+  needs_review: number;
+}
+
+export interface OutputJobStatus {
+  job_id: string;
+  status: string;
+  progress: number;
+  current_section: string | null;
+  error_message: string | null;
+  output_type?: OutputKey | null;
+  summary?: JobSummary | null;
+}
+
 export const documentsApi = {
   generate: (payload: {
     device_id: string;
@@ -79,7 +111,13 @@ export const documentsApi = {
     api
       .post<{ job_id: string; status: string }>("/documents/generate", payload)
       .then((r) => r.data),
+  generateOutputs: (payload: { device_id: string; outputs: OutputKey[] }) =>
+    api
+      .post<GenerateOutputsResponse>("/documents/generate-outputs", payload)
+      .then((r) => r.data),
   status: (jobId: string) => api.get(`/documents/${jobId}`).then((r) => r.data),
+  outputStatus: (jobId: string) =>
+    api.get<OutputJobStatus>(`/documents/${jobId}`).then((r) => r.data),
   download: (jobId: string) =>
     api.get(`/documents/${jobId}/download`, { responseType: "blob" }).then((r) => r.data),
   history: (deviceId: string) =>

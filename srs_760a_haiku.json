@@ -1,0 +1,34 @@
+[
+  {
+    "section_id": "4",
+    "title": "Parameters",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "quote": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: Expecting value: line 2 column 158 (char 159); reply began: '```json [ {\"text\": \"Parameter: Work Time; Range: 1-20s; Step: 1s; Description: Duration of work periods during therapy sessions.\", \"label\": \"input\", \"chunk_ids\": [C553], \"decision_key\": null, \"quote\":'; reply length 3133"
+      }
+    ]
+  },
+  {
+    "section_id": "6",
+    "title": "Software-driven error messages",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "quote": null,
+        "needs_review": true,
+        "review_reason": "the inputs say nothing for this section"
+      }
+    ]
+  }
+]

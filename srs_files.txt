@@ -1,0 +1,964 @@
+﻿=== git status of the SRS skeleton files ===
+--- git log of srs files (last 8) ---
+6d22936 feat: section-by-section SRS generation with evidence validation
+
+=== backend\services\srs_inputs.py ===
+"""Database access for SRS generation: the input chunks of one device."""
+from __future__ import annotations
+
+import uuid
+
+from models.device_document import DeviceDocument, DeviceDocumentSection
+from models.document_chunk import DocumentChunk
+from services.srs_generator import InputChunk
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+async def load_input_chunks(db: AsyncSession, device_id: uuid.UUID) -> list[InputChunk]:
+    """All chunks of the device's typed input files (files without a type are skipped)."""
+    stmt = (
+        select(
+            DocumentChunk.id,
+            DeviceDocument.input_type,
+            DeviceDocumentSection.section_name,
+            DocumentChunk.chunk_text,
+        )
+        .join(DeviceDocument, DocumentChunk.device_document_id == DeviceDocument.id)
+        .join(DeviceDocumentSection, DocumentChunk.section_id == DeviceDocumentSection.id)
+        .where(DeviceDocument.device_id == device_id)
+        .where(DeviceDocument.input_type.is_not(None))
+        .order_by(DeviceDocument.created_at, DocumentChunk.chunk_index)
+    )
+    rows = (await db.execute(stmt)).all()
+    return [InputChunk(cid, itype, name, text) for cid, itype, name, text in rows]
+
+=== backend\services\srs_recipes.py ===
+"""Section recipes for the Software Requirements (SRS) draft.
+
+Static data, no LLM and no database. Built from the two approved SRS
+documents (VL8 17187 and Biofeedback 760A 14253), which follow the same
+company form (F73000RD22) and the same IEC 62304 section list.
+
+Only sections present in both samples are required; a section found in one
+sample only is optional. Sections that depend on a hardware module are
+conditional: they are generated only if that input exists for the device.
+Input types are the values of schemas.device.DeviceInputType.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+SRS_FORM_CODE = "F73000RD22"
+
+GENERATE = "generate"        # written from the device inputs
+FIXED_TEXT = "fixed_text"    # same words in both samples, no input needed
+
+
+@dataclass(frozen=True)
+class SectionRecipe:
+    id: str
+    title: str
+    mode: str                          # GENERATE | FIXED_TEXT
+    input_types: tuple[str, ...]       # inputs that feed this section
+    form: str                          # "bullets" | "table" | "bullets_and_table"
+    guidance: str                      # style notes taken from the samples
+    required: bool = True
+    only_if_input: str | None = None   # generate only if this input type exists
+    fixed_text: str | None = None
+
+
+_ALL = ("concept", "gui_input", "driver_input", "hardware_design")
+
+SRS_RECIPES: tuple[SectionRecipe, ...] = (
+    SectionRecipe(
+        "1", "Software purposes", GENERATE, ("concept", "gui_input", "driver_input"),
+        "bullets",
+        "Explain what the software of this device does and how the GUI and, if present, "
+        "the driver software communicate (serial protocol named in the inputs).",
+    ),
+    SectionRecipe(
+        "2", "Physical characteristics and computing environment", GENERATE,
+        ("hardware_design", "driver_input", "gui_input"), "table",
+        "Table of code environment, compiler, operating system and hardware for each "
+        "software piece. Leave any cell the inputs do not state as needing engineer input.",
+    ),
+    SectionRecipe(
+        "3A", "Driver software requirements", GENERATE,
+        ("driver_input", "hardware_design"), "bullets_and_table",
+        "Bullets starting with 'Capability to ...'; then a table of driver functions "
+        "(function description, requirement, number).",
+        only_if_input="driver_input",
+    ),
+    SectionRecipe(
+        "3B", "GUI software requirements", GENERATE, ("gui_input", "concept"),
+        "bullets_and_table",
+        "Bullets starting with 'Capability to ...'; then a table with columns "
+        "function of software, customer needs, software requirements, number, one row per page.",
+    ),
+    SectionRecipe(
+        "4", "Parameters", GENERATE, ("driver_input", "gui_input", "concept"), "table",
+        "Three tables: ranges and limits (parameter, range, step, description), defaults "
+        "(parameter, default value), and a short note on data characteristics.",
+    ),
+    SectionRecipe(
+        "5", "Interfaces requirements", GENERATE, _ALL, "bullets",
+        "Subsections: graphical user interface, hardware interfaces, communication "
+        "interfaces, audible interfaces. Include units on parameter buttons.",
+    ),
+    SectionRecipe(
+        "6", "Software-driven error messages", GENERATE, ("gui_input", "driver_input"),
+        "table",
+        "Table: description, error text, audible warning. If the inputs define no error "
+        "messages, say so in one sentence.",
+    ),
+    SectionRecipe(
+        "7", "Security requirements", GENERATE, ("gui_input",), "bullets",
+        "Password, service page protection and reset capabilities, each with the "
+        "settings path.",
+    ),
+    SectionRecipe(
+        "8", "Usability engineering requirements", GENERATE, ("gui_input",), "bullets",
+        "Help pages and their items; refer to the usability document if the inputs name one.",
+    ),
+    SectionRecipe(
+        "9", "Requirements related to methods of operation", GENERATE, ("gui_input",),
+        "bullets",
+        "Help section, information per page or protocol, and how the user reaches them.",
+    ),
+    SectionRecipe(
+        "10", "User documentation to be developed", GENERATE, ("concept", "gui_input"),
+        "bullets", "Name the user manuals that are required.",
+    ),
+    SectionRecipe(
+        "11", "Regularity requirements", GENERATE, _ALL, "bullets",
+        "One bullet per applicable standard listed in the input standards tables, saying "
+        "what it is needed for.",
+    ),
+    SectionRecipe(
+        "12", "Applicable risk control measures", GENERATE, _ALL, "table",
+        "One-column table of risk control measures that the inputs ask the software to "
+        "provide (alarms, interlock, timers, password). Refer to the risk management file.",
+    ),
+    SectionRecipe(
+        "13", "User maintenance requirements", GENERATE, ("concept", "hardware_design"),
+        "bullets",
+        "Cleaning, transport, calibration and inspection advice, only as far as the "
+        "inputs or an approved rule support it.",
+    ),
+    SectionRecipe(
+        "14", "Data definition and database requirements", FIXED_TEXT, (), "bullets",
+        "Same sentence in both samples.",
+        fixed_text="No specific requirement is needed.",
+    ),
+    SectionRecipe(
+        "15", "Installation and acceptance requirements at the operation and "
+        "maintenance site", FIXED_TEXT, (), "bullets",
+        "Same sentence in both samples.",
+        fixed_text="No specific requirement is needed.",
+    ),
+    SectionRecipe(
+        "16", "Software system testing requirements", GENERATE, ("gui_input", "driver_input"),
+        "bullets",
+        "Present in the VL8 sample only (references the test procedure forms). Optional.",
+        required=False,
+    ),
+)
+
+
+def recipes_for_device(
+    available_input_types: set[str], include_optional: bool = False
+) -> list[SectionRecipe]:
+    """Sections to generate for a device, in document order."""
+    chosen = []
+    for r in SRS_RECIPES:
+        if not r.required and not include_optional:
+            continue
+        if r.only_if_input and r.only_if_input not in available_input_types:
+            continue
+        chosen.append(r)
+    return chosen
+
+=== backend\services\srs_validator.py ===
+"""Checks the label and evidence of generated SRS statements.
+
+Pure code, no LLM. A statement that claims more than its evidence shows is
+not dropped: it is downgraded to a proposal and flagged needs_review, so
+unknown information is never presented as a fact. Two kinds of claim are
+checked against the cited chunks: numbers, and names (button, widget, page
+or class names such as "Power Slider" or "Class B"). The document body
+keeps only statements that are not proposals; proposals go to an appendix
+until an engineer approves them.
+"""
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping
+
+from schemas.srs import Statement, StatementLabel
+from services.conflict_service import extract_number_tokens
+
+
+_TERM_PATTERNS = (
+    re.compile(r"\b(?:[A-Z][a-z0-9]+){2,}\b"),                 # CamelCase
+    re.compile(r"\b[A-Z][A-Za-z0-9/&-]*(?:\s+[A-Z][A-Za-z0-9/&-]*)+\b"),  # Title Case phrase
+    re.compile(r"\b[A-Z]{4,}\b"),                              # STANDBY
+    re.compile(r"\bClass\s+[ABC]\b"),                          # software item class
+)
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"[^0-9a-z]+", "", text.lower())
+
+
+_LEADING_WORDS = frozenset({
+    "the", "a", "an", "this", "that", "these", "those", "each", "every", "all",
+    "if", "when", "after", "before", "in", "on", "for", "to", "of", "and", "or",
+})
+
+
+def _strip_leading_words(phrase: str) -> str:
+    """"The Duty Cycle" -> "Duty Cycle": a capital letter at sentence start is not a name."""
+    words = phrase.split()
+    while words and words[0].lower() in _LEADING_WORDS:
+        words.pop(0)
+    return " ".join(words) if len(words) >= 2 else ""
+
+
+def _unsupported_terms(text: str, evidence: Iterable[str]) -> list[str]:
+    haystack = _squash(" ".join(evidence))
+    found: dict[str, str] = {}
+    for i, pattern in enumerate(_TERM_PATTERNS):
+        for m in pattern.finditer(text):
+            term = _strip_leading_words(m.group(0)) if i == 1 else m.group(0)
+            if term:
+                found.setdefault(_squash(term), term)
+    return sorted(t for key, t in found.items() if key and key not in haystack)
+
+
+def _flag(statement: Statement, reason: str) -> Statement:
+    return statement.model_copy(update={
+        "label": StatementLabel.PROPOSAL,
+        "needs_review": True,
+        "review_reason": reason,
+    })
+
+
+def _unsupported_numbers(text: str, evidence: Iterable[str]) -> list[str]:
+    allowed: set[str] = set()
+    for item in evidence:
+        allowed |= extract_number_tokens(item)
+    return sorted(extract_number_tokens(text) - allowed)
+
+
+def validate_statement(
+    statement: Statement,
+    chunks: Mapping[int, str],
+    decisions: Mapping[str, str] | None = None,
+) -> Statement:
+    decisions = decisions or {}
+    if not statement.text.strip():
+        return _flag(statement, "empty statement")
+
+    if statement.label is StatementLabel.INPUT:
+        if not statement.chunk_ids:
+            return _flag(statement, "claimed from input but cites no chunk")
+        unknown = [c for c in statement.chunk_ids if c not in chunks]
+        if unknown:
+            return _flag(statement, f"cites unknown chunk ids {unknown}")
+        bad = _unsupported_numbers(
+            statement.text, (chunks[c] for c in statement.chunk_ids)
+        )
+        if bad:
+            return _flag(statement, f"numbers not found in cited chunks: {', '.join(bad)}")
+        names = _unsupported_terms(statement.text, (chunks[c] for c in statement.chunk_ids))
+        if names:
+            return _flag(statement, f"names not found in cited chunks: {', '.join(names)}")
+        return statement
+
+    if statement.label is StatementLabel.DECISION:
+        value = decisions.get(statement.decision_key or "")
+        if value is None:
+            return _flag(statement, "cites an engineer decision that does not exist")
+        bad = _unsupported_numbers(statement.text, [value])
+        if bad:
+            return _flag(statement, f"numbers not in the decision: {', '.join(bad)}")
+        names = _unsupported_terms(statement.text, [value])
+        if names:
+            return _flag(statement, f"names not in the decision: {', '.join(names)}")
+        return statement
+
+    if statement.label is StatementLabel.GENERAL_RULE:
+        if extract_number_tokens(statement.text):
+            return statement.model_copy(update={
+                "needs_review": True,
+                "review_reason": "numbers in a general rule are not checked against inputs",
+            })
+        return statement
+
+    # PROPOSAL: always waits for an engineer.
+    return statement.model_copy(update={
+        "needs_review": True,
+        "review_reason": statement.review_reason or "proposal, needs engineer approval",
+    })
+
+
+def validate_statements(
+    statements: list[Statement],
+    chunks: Mapping[int, str],
+    decisions: Mapping[str, str] | None = None,
+) -> list[Statement]:
+    return [validate_statement(s, chunks, decisions) for s in statements]
+
+=== backend\services\srs_template.py ===
+(file not found)
+
+=== backend\schemas\srs.py ===
+"""Pydantic schemas for generated SRS drafts.
+
+Every sentence of a generated document is a Statement with exactly one
+label, so a reviewer can see where it came from and what still needs an
+engineer.
+"""
+from __future__ import annotations
+
+from enum import Enum
+
+from pydantic import BaseModel, Field
+
+
+class StatementLabel(str, Enum):
+    INPUT = "input"                # backed by one or more input chunks
+    DECISION = "decision"          # taken from an engineer decision
+    GENERAL_RULE = "general_rule"  # approved rule that fits any device
+    PROPOSAL = "proposal"          # suggestion, needs engineer approval
+
+
+class Statement(BaseModel):
+    text: str
+    label: StatementLabel
+    chunk_ids: list[int] = Field(default_factory=list)
+    decision_key: str | None = None
+    needs_review: bool = False
+    review_reason: str | None = None
+
+
+class SectionDraft(BaseModel):
+    section_id: str
+    title: str
+    status: str = "generated"      # "generated" | "needs_input"
+    statements: list[Statement] = Field(default_factory=list)
+
+=== backend\schemas\device.py ===
+"""Pydantic schemas for device input/management."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from enum import Enum
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class SafetyClass(str, Enum):
+    A = "A"
+    B = "B"
+    C = "C"
+
+
+class CommandDirection(str, Enum):
+    PANEL_TO_MAIN = "panel_to_main"
+    MAIN_TO_PANEL = "main_to_panel"
+
+
+class DeviceInputType(str, Enum):
+    CONCEPT = "concept"
+    GUI_INPUT = "gui_input"
+    DRIVER_INPUT = "driver_input"
+    HARDWARE_DESIGN = "hardware_design"
+    OTHER = "other"
+
+
+class AlarmPriority(str, Enum):
+    HIGH = "High"
+    MEDIUM = "Medium"
+    LOW = "Low"
+
+
+class DeviceSpecIn(BaseModel):
+    category: str = Field(..., min_length=1)
+    spec_key: str = Field(..., min_length=1)
+    spec_value: str = Field(..., min_length=1)
+    spec_unit: str | None = None
+    # optional numeric value used for positive-value validation
+    numeric_value: float | None = Field(default=None, ge=0)
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class DeviceAlarmIn(BaseModel):
+    priority: AlarmPriority | None = None
+    condition: str = Field(..., min_length=1)
+    text_shown: str | None = None
+    indicator_light: str | None = None
+    indicator_sound: bool = False
+    required_action: str | None = None
+    alarm_order: int | None = None
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class SerialCommandIn(BaseModel):
+    direction: CommandDirection | None = None
+    command_name: str = Field(..., min_length=1)
+    description: str | None = None
+    laser_a_mapping: str | None = None
+    laser_b_mapping: str | None = None
+    command_order: int | None = None
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class DeviceCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    model: str | None = Field(default=None, max_length=100)
+    document_code: str | None = Field(default=None, max_length=50)
+    safety_class: SafetyClass = SafetyClass.B
+    driver_version: str | None = Field(default=None, max_length=50)
+    gui_version: str | None = Field(default=None, max_length=50)
+    specs: list[DeviceSpecIn] = Field(default_factory=list)
+    alarms: list[DeviceAlarmIn] = Field(default_factory=list)
+    commands: list[SerialCommandIn] = Field(default_factory=list)
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("specs")
+    @classmethod
+    def _specs_not_empty_for_generation(cls, v):
+        # Allow empty, but if provided each must be valid (handled per-item).
+        return v
+
+
+class DeviceUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    model: str | None = Field(default=None, max_length=100)
+    document_code: str | None = Field(default=None, max_length=50)
+    safety_class: SafetyClass | None = None
+    driver_version: str | None = Field(default=None, max_length=50)
+    gui_version: str | None = Field(default=None, max_length=50)
+    specs: list[DeviceSpecIn] | None = None
+    alarms: list[DeviceAlarmIn] | None = None
+    commands: list[SerialCommandIn] | None = None
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class DeviceSpecOut(BaseModel):
+    id: uuid.UUID
+    category: str
+    spec_key: str
+    spec_value: str
+    spec_unit: str | None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DeviceAlarmOut(BaseModel):
+    id: uuid.UUID
+    priority: str | None
+    condition: str
+    text_shown: str | None
+    indicator_light: str | None
+    indicator_sound: bool
+    required_action: str | None
+    alarm_order: int | None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SerialCommandOut(BaseModel):
+    id: uuid.UUID
+    direction: str | None
+    command_name: str
+    description: str | None
+    laser_a_mapping: str | None
+    laser_b_mapping: str | None
+    command_order: int | None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DeviceDocumentOut(BaseModel):
+    id: uuid.UUID
+    device_id: uuid.UUID
+    filename: str
+    file_size: int
+    content_type: str | None
+    input_type: str | None = None
+    processing_status: str | None = None
+    processing_note: str | None = None
+    created_at: datetime | None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DeviceOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    model: str | None
+    document_code: str | None
+    safety_class: str
+    driver_version: str | None
+    gui_version: str | None
+    created_at: datetime | None
+    specs: list[DeviceSpecOut] = []
+    alarms: list[DeviceAlarmOut] = []
+    commands: list[SerialCommandOut] = []
+    documents: list[DeviceDocumentOut] = []
+
+    model_config = ConfigDict(from_attributes=True)
+
+=== backend\api\routes\documents.py ===
+"""Document generation API routes."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import uuid
+from pathlib import Path
+
+from api.deps import get_current_active_user, get_db, require_role
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
+from models.device import Device
+from models.device_document import DeviceDocument
+from models.document import GeneratedDocument
+from models.template import ReferenceDocument
+from pydantic import BaseModel
+from rag.retriever import get_active_reference
+from services import generation_service
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger(__name__)
+
+documents_router = APIRouter(prefix="/documents", tags=["documents"])
+
+# Fire-and-forget generation tasks are not awaited by the request, so nothing
+# else holds a strong reference to them. asyncio does NOT protect a pending
+# Task from garbage collection on its own (see the "Save a reference to the
+# result" warning in the asyncio.create_task docs) - without this set, a GC
+# pass between create_task() and the task's first await could silently drop
+# an in-flight generation job. Each task removes itself once done.
+_background_tasks: set[asyncio.Task] = set()
+
+
+class GenerateRequest(BaseModel):
+    device_id: uuid.UUID
+    reference_document_id: uuid.UUID | None = None
+    device_document_id: uuid.UUID
+
+
+class GenerateResponse(BaseModel):
+    job_id: str
+    status: str
+
+
+class SectionOut(BaseModel):
+    name: str
+    content: str
+
+
+class DocumentStatusOut(BaseModel):
+    job_id: str
+    status: str
+    progress: int
+    current_section: str | None
+    result: list[SectionOut] | None
+    error_message: str | None
+
+
+class DocumentHistoryOut(BaseModel):
+    job_id: str
+    version: int
+    status: str
+    created_at: str | None
+    completed_at: str | None
+
+
+@documents_router.post("/generate", response_model=GenerateResponse, status_code=202)
+async def generate_document(
+    payload: GenerateRequest,
+    db: AsyncSession = Depends(get_db),
+    _=Depends(require_role("admin", "engineer")),
+):
+    device_exists = await db.scalar(
+        select(Device.id).where(Device.id == payload.device_id)
+    )
+    if device_exists is None:
+        raise HTTPException(status_code=404, detail="Device not found")
+
+    device_document_owned = await db.scalar(
+        select(DeviceDocument.id).where(
+            DeviceDocument.id == payload.device_document_id,
+            DeviceDocument.device_id == payload.device_id,
+        )
+    )
+    if device_document_owned is None:
+        raise HTTPException(status_code=404, detail="Device document not found")
+
+    ref_id = payload.reference_document_id
+    if ref_id is None:
+        active = await get_active_reference(db)
+        if active is None:
+            raise HTTPException(
+                status_code=404, detail="No active reference document found"
+            )
+        ref_id = active.id
+    else:
+        ref_exists = await db.scalar(
+            select(ReferenceDocument.id).where(
+                ReferenceDocument.id == ref_id
+            )
+        )
+        if ref_exists is None:
+            raise HTTPException(status_code=404, detail="Reference document not found")
+
+    job = await generation_service.create_job(
+        db, str(payload.device_id), str(ref_id), str(payload.device_document_id)
+    )
+    # run generation in the background using its OWN session (never the
+    # request-scoped session, which is closed after we return 202)
+    logger.info("Scheduling generation task for job_id=%s", job.id)
+    task = asyncio.create_task(
+        generation_service.run_generation(str(job.id))
+    )
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+    task.add_done_callback(_log_generation_task_result)
+    logger.info("Task scheduled: job_id=%s", job.id)
+    return GenerateResponse(job_id=str(job.id), status=job.status)
+
+
+def _log_generation_task_result(task: asyncio.Task) -> None:
+    try:
+        task.result()
+    except Exception:
+        logger.exception("Background document generation task failed")
+
+
+@documents_router.get("/{job_id}", response_model=DocumentStatusOut)
+async def get_document_status(
+    job_id: str,
+    db: AsyncSession = Depends(get_db),
+    _=Depends(get_current_active_user),
+):
+    job = await generation_service.get_job(db, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    result = None
+    if job.result_sections:
+        result = [
+            SectionOut(name=name, content=content)
+            for name, content in job.result_sections.items()
+        ]
+
+    return DocumentStatusOut(
+        job_id=str(job.id),
+        status=job.status,
+        progress=job.progress_pct,
+        current_section=job.current_section,
+        result=result,
+        error_message=job.error_message,
+    )
+
+
+@documents_router.get("/{job_id}/download")
+async def download_document(
+    job_id: str,
+    db: AsyncSession = Depends(get_db),
+    _=Depends(get_current_active_user),
+):
+    job = await generation_service.get_job(db, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    if job.status != "completed":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Document is not ready for download (status: {job.status})",
+        )
+
+    if not job.file_path:
+        raise HTTPException(status_code=404, detail="Document file not found")
+
+    file_path = Path(job.file_path)
+    if not file_path.is_file():
+        raise HTTPException(status_code=404, detail="Document file not found")
+
+    return FileResponse(
+        str(file_path),
+        filename=file_path.name,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+
+
+@documents_router.get("/history/{device_id}", response_model=list[DocumentHistoryOut])
+async def get_document_history(
+    device_id: str,
+    db: AsyncSession = Depends(get_db),
+    _=Depends(get_current_active_user),
+):
+    try:
+        device_uuid = uuid.UUID(device_id)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Invalid device ID")
+
+    device_exists = await db.scalar(select(Device.id).where(Device.id == device_uuid))
+    if device_exists is None:
+        raise HTTPException(status_code=404, detail="Device not found")
+
+    result = await db.execute(
+        select(GeneratedDocument)
+        .where(GeneratedDocument.device_id == device_uuid)
+        .order_by(GeneratedDocument.version.desc())
+    )
+    jobs = result.scalars().all()
+
+    return [
+        DocumentHistoryOut(
+            job_id=str(job.id),
+            version=job.version,
+            status=job.status,
+            created_at=job.created_at.isoformat() if job.created_at else None,
+            completed_at=job.completed_at.isoformat() if job.completed_at else None,
+        )
+        for job in jobs
+    ]
+
+=== backend\api\routes\ws.py ===
+"""WebSocket progress streaming for generation jobs."""
+from __future__ import annotations
+
+import asyncio
+import json
+
+from api.deps import get_db
+from core.security import decode_token
+from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from services import generation_service
+from sqlalchemy.ext.asyncio import AsyncSession
+
+ws_router = APIRouter()
+
+
+@ws_router.websocket("/documents/{job_id}/progress")
+async def document_progress(
+    websocket: WebSocket,
+    job_id: str,
+    token: str | None = Query(default=None),
+):
+    protocol = None
+    if token is None:
+        for candidate in websocket.headers.get("sec-websocket-protocol", "").split(","):
+            candidate = candidate.strip()
+            if candidate.startswith("docgen."):
+                token = candidate.removeprefix("docgen.")
+                protocol = candidate
+                break
+
+    if token is None:
+        await websocket.close(code=1008)
+        return
+
+    await websocket.accept(subprotocol=protocol)
+    try:
+        payload = decode_token(token)
+        user_id = payload.get("sub")
+        if user_id is None or payload.get("type") != "access":
+            await websocket.send_text(json.dumps({"detail": "Invalid token"}))
+            await websocket.close()
+            return
+    except Exception:
+        await websocket.send_text(json.dumps({"detail": "Invalid token"}))
+        await websocket.close()
+        return
+
+    db_gen = get_db()
+    db: AsyncSession = await db_gen.__anext__()
+    try:
+        last_seen = None
+        while True:
+            job = await generation_service.get_job(db, job_id)
+            if job is not None:
+                # The WS session is reused for the whole connection and is
+                # created with expire_on_commit=False, so the cached job
+                # object would otherwise never reflect the generation task's
+                # DB commits. Force a fresh read from the database each poll.
+                await db.refresh(job)
+            if job is None:
+                await websocket.send_text(
+                    json.dumps(
+                        {
+                            "job_id": job_id,
+                            "status": "not_found",
+                            "current_section": None,
+                            "progress_pct": 0,
+                            "error_message": None,
+                        }
+                    )
+                )
+                break
+
+            event = {
+                "job_id": str(job.id),
+                "status": job.status,
+                "current_section": job.current_section,
+                "progress_pct": job.progress_pct,
+                "error_message": job.error_message if job.status == "failed" else None,
+            }
+            # emit only on change to avoid spamming
+            if event != last_seen:
+                await websocket.send_text(json.dumps(event))
+                last_seen = event
+
+            if job.status in ("completed", "failed"):
+                break
+
+            await asyncio.sleep(1)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        try:
+            await db_gen.aclose()
+        except Exception:
+            pass
+        try:
+            await websocket.close()
+        except Exception:
+            pass
+
+=== backend\app.py ===
+"""FastAPI application entry point."""
+from __future__ import annotations
+
+import logging
+import sys
+from contextlib import asynccontextmanager
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _pkg_version
+
+from api.routes import api_router
+from config import settings
+from core.database import get_engine
+from core.middleware import (
+    ExplicitJSONCharsetMiddleware,
+    RequestIDMiddleware,
+    RequestLoggingMiddleware,
+)
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    stream=sys.stdout,
+)
+logger = logging.getLogger(__name__)
+
+try:
+    from scalar_fastapi import get_scalar_api_reference
+except ImportError:
+    get_scalar_api_reference = None
+
+
+def _get_app_version() -> str:
+    try:
+        return _pkg_version("doc-gen-system")
+    except PackageNotFoundError:
+        return "0.1.0"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    engine = get_engine()
+    async with engine.begin() as conn:
+        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    yield
+    await engine.dispose()
+
+
+app = FastAPI(
+    title="DocGen API",
+    description="Medical device software documentation generation system. "
+    "Generates IEC 62304-compliant Software Architectural Design documents "
+    "from device specifications using LLM and RAG.",
+    version=_get_app_version(),
+    lifespan=lifespan,
+    redirect_slashes=False,
+    contact={
+        "name": "DocGen Team",
+        "url": "https://github.com/your-org/doc-gen-system",
+    },
+    license_info={
+        "name": "Proprietary",
+    },
+)
+
+# --- Middleware (order matters: outermost first) ---
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.add_middleware(RequestLoggingMiddleware, logger=logger)
+app.add_middleware(RequestIDMiddleware)
+app.add_middleware(ExplicitJSONCharsetMiddleware)
+
+# --- Rate limiting (optional) ---
+if settings.rate_limit_enabled:
+    try:
+        from slowapi import Limiter, _rate_limit_exceeded_handler
+        from slowapi.errors import RateLimitExceeded
+        from slowapi.middleware import SlowAPIMiddleware
+        from slowapi.util import get_remote_address
+
+        limiter = Limiter(key_func=get_remote_address)
+        app.state.limiter = limiter
+        app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+        app.add_middleware(SlowAPIMiddleware)
+        logger.info("Rate limiting enabled: %s req/%ss", settings.rate_limit_requests, settings.rate_limit_window_seconds)
+    except ImportError:
+        logger.warning("slowapi not installed; rate limiting disabled")
+
+
+# --- Routes ---
+app.include_router(api_router)
+
+
+# --- Global exception handler ---
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    rid = getattr(request.state, "request_id", "-")
+    logger.error("Unhandled exception [%s] %s: %s", rid, request.url.path, exc)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error", "request_id": rid},
+    )
+
+
+# --- Scalar API docs ---
+@app.get("/scalar", include_in_schema=False)
+async def scalar():
+    if get_scalar_api_reference is None:
+        return {"detail": "Scalar documentation UI is not installed"}
+    return get_scalar_api_reference(
+        openapi_url=app.openapi_url,
+        title=app.title,
+    )
+

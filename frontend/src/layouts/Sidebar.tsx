@@ -1,10 +1,8 @@
-
 import { NavLink } from "react-router-dom";
 
 const items = [
   { to: "/", label: "Dashboard" },
   { to: "/devices", label: "Devices" },
-  { to: "/references", label: "Reference Documents" },
   { to: "/generate", label: "Generate" },
   { to: "/history", label: "History" },
   { to: "/settings", label: "Settings" },

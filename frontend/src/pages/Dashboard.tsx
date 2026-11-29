@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { devicesApi, referencesApi, healthApi } from "@/services/api";
+import { devicesApi, healthApi } from "@/services/api";
 
 interface HealthResponse {
   status: string;
@@ -11,11 +11,6 @@ export default function Dashboard() {
     queryFn: () => devicesApi.list({ limit: 1 }),
   });
 
-  const referencesQuery = useQuery({
-    queryKey: ["references"],
-    queryFn: referencesApi.list,
-  });
-
   const healthQuery = useQuery({
     queryKey: ["health"],
     queryFn: healthApi.check,
@@ -23,8 +18,6 @@ export default function Dashboard() {
   });
 
   const devices = devicesQuery.data?.total ?? 0;
-  const references = referencesQuery.data ?? [];
-  const activeReference = references.find((r) => r.is_active);
 
   const health = healthQuery.data as HealthResponse | undefined;
   const isOnline = health?.status === "ok";
@@ -64,35 +57,18 @@ export default function Dashboard() {
         <p className="mt-1 text-sm text-gray-500">System overview and quick stats.</p>
       </div>
 
-      {(devicesQuery.error || referencesQuery.error || healthQuery.error) && (
+      {(devicesQuery.error || healthQuery.error) && (
         <div className="rounded-md bg-red-50 p-4 text-sm text-red-800">
           Some dashboard data failed to load. Please try again later.
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card
           title="Total Devices"
           value={devices}
           loading={devicesQuery.isLoading}
           error={devicesQuery.error ? (devicesQuery.error as Error).message : null}
-        />
-        <Card
-          title="Total Reference Documents"
-          value={references.length}
-          loading={referencesQuery.isLoading}
-          error={referencesQuery.error ? (referencesQuery.error as Error).message : null}
-        />
-        <Card
-          title="Active Reference"
-          value={activeReference ? activeReference.filename : "None"}
-          subtitle={
-            activeReference
-              ? `v${activeReference.version} • ${activeReference.template_name}`
-              : "No active reference document"
-          }
-          loading={referencesQuery.isLoading}
-          error={referencesQuery.error ? (referencesQuery.error as Error).message : null}
         />
         <Card
           title="API Health"
@@ -118,8 +94,8 @@ export default function Dashboard() {
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <h3 className="text-lg font-semibold text-gray-900">Quick Actions</h3>
         <p className="mt-1 text-sm text-gray-500">
-          Use the sidebar to manage devices, reference documents, generate documents, and view
-          history.
+          Create a device and upload its input files on the Devices page, then choose the
+          outputs you need on the Generate page.
         </p>
       </div>
     </div>

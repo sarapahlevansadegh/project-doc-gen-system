@@ -24,6 +24,9 @@ services:
       context: .
       dockerfile: backend/Dockerfile
 
+    extra_hosts:
+     - "host.docker.internal:host-gateway"
+
     environment:
 
       # PyTorch CPU threading: a known class of "Illegal instruction (core
@@ -79,6 +82,15 @@ services:
       # Ollama Local Models
       - DOCGEN_OLLAMA_MODEL=${DOCGEN_OLLAMA_MODEL:-qwen3:4b}
       - DOCGEN_OLLAMA_URL=${DOCGEN_OLLAMA_URL:-http://host.docker.internal:11434}
+      # config.py reads OLLAMA_URL and the OpenAI client needs the /v1 suffix.
+      - OLLAMA_URL=${OLLAMA_URL:-http://host.docker.internal:11434/v1}
+      - OLLAMA_NATIVE_API=${OLLAMA_NATIVE_API:-false}
+      - OLLAMA_THINK=${OLLAMA_THINK:-false}
+      - OLLAMA_NUM_CTX=${OLLAMA_NUM_CTX:-16384}
+      - LLM_TIMEOUT_SECONDS=${LLM_TIMEOUT_SECONDS:-600}
+      # SRS budget per section (see services/srs_generator.py)
+      - DOCGEN_SRS_MAX_CHARS=${DOCGEN_SRS_MAX_CHARS:-30000}
+      - DOCGEN_SRS_MAX_TOKENS=${DOCGEN_SRS_MAX_TOKENS:-8000}
 
 
       # RAG

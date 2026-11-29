@@ -1,0 +1,2977 @@
+[
+  {
+    "section_id": "1",
+    "title": "Software purposes",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "The software shall capture surface electromyographic (sEMG) signals from up to two EMG channels and one manometric pressure channel.",
+        "label": "input",
+        "chunk_ids": [
+          526,
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall process the raw sEMG signals by amplifying, filtering, and converting them from analog to digital form for display.",
+        "label": "input",
+        "chunk_ids": [
+          527
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display real-time EMG signals on a color touch LCD screen with a minimum size of 22 inches.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide visual and auditory feedback to the patient during therapy sessions.",
+        "label": "input",
+        "chunk_ids": [
+          526,
+          536
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display real-time EMG signal data including Power, MVC, Peak, Minimum, Average, and Standard Deviation.",
+        "label": "proposal",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "names not found in cited chunks: Standard Deviation"
+      },
+      {
+        "text": "The software shall allow the user to adjust threshold settings manually or automatically using either a constant or adaptive method.",
+        "label": "input",
+        "chunk_ids": [
+          533,
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall use an adaptive threshold method that sets the new threshold to 80% of the previous work period's average EMG value.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support automatic threshold calculation based on three maximum muscle contractions, with the average of the peaks used as the threshold.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display feedback using a game or graphical representation designed to guide patient exercise and improve engagement.",
+        "label": "input",
+        "chunk_ids": [
+          533,
+          536
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide customizable templates for different physiotherapy goals such as improving balance, relaxation, strength, skill, and agility.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow users to create custom templates based on specific patient conditions or treatment indications.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display anatomical images and electrode placement guides related to muscle anatomy for each therapy session.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide therapeutic help, introduction help, an about section, complement exercises, and placement images within the GUI.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display work/rest assessment data by showing EMG signal activity during work and rest periods.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support the display of all three channels (two EMG, one pressure) simultaneously on the screen.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide vocal encouragement when the patient performs correctly during a session.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow independent adjustment of parameters for each EMG channel, including work time, rest time, trials, release threshold, and contraction threshold.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support a control bar on the right side of all pages for quick access to Settings, Help, Back, Home, Patient Data, and User Name.",
+        "label": "input",
+        "chunk_ids": [
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the current date and time in the header of every page.",
+        "label": "input",
+        "chunk_ids": [
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow users to update predefined therapeutic protocols through the GUI.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support a login page and store patient data, including customizable fields for each patient.",
+        "label": "input",
+        "chunk_ids": [
+          538,
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow the user to define themes (Light/Dark), font size, date and time, and password settings via the GUI.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support a patient database for storing treatment history and personal data.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "proposal, needs engineer approval"
+      },
+      {
+        "text": "The software shall display a quality of life factor diagram based on average work/rest time across treatment sessions.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "proposal, needs engineer approval"
+      },
+      {
+        "text": "16 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  },
+  {
+    "section_id": "2",
+    "title": "Physical characteristics and computing environment",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "Code environment: Embedded C; Compiler: GCC ARM Embedded 10.3; Operating system: FreeRTOS; Hardware: STM32H743VI microcontroller; Memory: 1 MB Flash, 512 KB RAM",
+        "label": "proposal",
+        "chunk_ids": [
+          559
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers not found in cited chunks: 10.3, 32, 512, 743"
+      },
+      {
+        "text": "12 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  },
+  {
+    "section_id": "3B",
+    "title": "GUI software requirements",
+    "status": "needs_input",
+    "statements": [
+      {
+        "text": "No usable input for this section. Engineer input is required.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "model output could not be read: Expecting ',' delimiter: line 575 column 6 (char 14721); reply began: '[ { \"text\": \"Capability to display a control bar on the right side of all pages for quick access to Settings, Help, Back, Home, Patient Data, and User Name.\", \"label\": \"input\", \"chunk_ids\": [ 539 ], \"'; reply length 14726"
+      }
+    ]
+  },
+  {
+    "section_id": "4",
+    "title": "Parameters",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "Parameter: Threshold; Range: Auto or manual; Step: Not applicable; Description: The software shall allow automatic threshold calculation using the Phenix method, which requires three maximum contractions, with the average of the peaks set as the threshold. The software shall also allow manual adjustment of the threshold during therapy.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Auto-threshold window; Range: Visible when activated; Step: Not applicable; Description: The software shall display an auto-threshold dialog with instructions: 'Please contract your target muscle with your maximum power for 3 times' after the user activates the auto-threshold button.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Zero; Range: Available during therapy; Step: Not applicable; Description: The software shall provide a zero button in the Work/Rest page to remove baseline noise and allow display of negative signal values for negative biofeedback.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Smoothing; Range: 20 levels; Step: 1 level; Description: The software shall provide 20 adjustable levels of signal smoothing, using a moving average filter, and allow adjustment during recording.",
+        "label": "proposal",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers not found in cited chunks: 1"
+      },
+      {
+        "text": "Parameter: Work Time; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of work time in the Work/Rest and Protocol pages.",
+        "label": "input",
+        "chunk_ids": [
+          546
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Rest Time; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of rest time in the Work/Rest and Protocol pages.",
+        "label": "input",
+        "chunk_ids": [
+          546
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Trial; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of trial count in the Work/Rest, Assessment, and Protocol pages.",
+        "label": "input",
+        "chunk_ids": [
+          546
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Upper Threshold; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of the upper threshold for contraction in the Work/Rest Assessment and Relaxation games.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Lower Threshold; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of the lower threshold for rest in the Work/Rest Assessment and Relaxation games.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Duration of each phase; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of the duration of each phase in the Template Training and Protocol pages.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Time between phases; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of the time between phases in the Template Training and Protocol pages.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Number of Phases; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of the number of phases in the Template Training and Protocol pages.",
+        "label": "proposal",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "names not found in cited chunks: Template Training"
+      },
+      {
+        "text": "Parameter: Manual Threshold; Range: Adjustable; Step: Not specified; Description: The software shall allow manual threshold adjustment in the Settings page and during game play.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Template Selection; Range: Selectable from list; Step: Not applicable; Description: The software shall allow selection of a template for each phase in the Protocol and Template Training pages.",
+        "label": "proposal",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "names not found in cited chunks: Template Training"
+      },
+      {
+        "text": "Parameter: Volume of Auditory Biofeedback; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of the volume of auditory biofeedback in the Protocol page.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Auditory Signal Trigger; Range: At, Above, Below threshold; Step: Not applicable; Description: The software shall allow setting the auditory signal to trigger at, above, or below the threshold.",
+        "label": "proposal",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "names not found in cited chunks: Auditory Signal Trigger"
+      },
+      {
+        "text": "Parameter: Thickness of EMG Signal; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of the thickness of the EMG signal line in the Assessment, Work/Rest, and Protocol pages.",
+        "label": "input",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: View; Range: Merge, Dual; Step: Not applicable; Description: The software shall allow selection of view mode as Merge or Dual in the Assessment page.",
+        "label": "input",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Threshold Line; Range: Visible or hidden; Step: Not applicable; Description: The software shall allow toggling the visibility of the threshold line in the Assessment page.",
+        "label": "input",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Accuracy; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of accuracy, defined as the acceptable difference between voltages of two channels, in the Coordination game.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Delay; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of delay, the time given to the patient to balance signals of both channels, in the Coordination game.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Sound Feedback; Range: On, Off, Voice; Step: Not applicable; Description: The software shall allow selection of sound feedback mode as On, Off, or Voice in the Settings page.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Sound Volume; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of sound volume in the Settings page.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Theme; Range: Light, Dark; Step: Not applicable; Description: The software shall allow selection of theme as Light or Dark in the Settings page.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Date & Time Settings; Range: Adjustable; Step: Not specified; Description: The software shall allow adjustment of date and time settings in the Settings page.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Reset To Factory; Range: Available; Step: Not applicable; Description: The software shall provide a reset to factory settings option in the Settings page.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Type of Filter; Range: Narrow, Width; Step: Not applicable; Description: The software shall allow selection of filter type as Narrow or Width in the Settings page.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Parameter: Default Value: Threshold; Default Value: Auto-calculated using Phenix method (average of three maximum contractions); Description: The software shall default to auto-threshold calculation using the Phenix method upon initialization.",
+        "label": "proposal",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "names not found in cited chunks: Default Value"
+      },
+      {
+        "text": "Parameter: Default Value: Smoothing; Default Value: Level 10 (medium); Description: The software shall default to medium smoothing level (level 10) upon initialization.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers in a general rule are not checked against inputs"
+      },
+      {
+        "text": "Parameter: Default Value: Work Time; Default Value: 30 seconds; Description: The software shall default to 30 seconds for work time in the Work/Rest and Protocol pages.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers in a general rule are not checked against inputs"
+      },
+      {
+        "text": "Parameter: Default Value: Rest Time; Default Value: 30 seconds; Description: The software shall default to 30 seconds for rest time in the Work/Rest and Protocol pages.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers in a general rule are not checked against inputs"
+      },
+      {
+        "text": "Parameter: Default Value: Trial; Default Value: 1; Description: The software shall default to one trial in the Work/Rest, Assessment, and Protocol pages.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers in a general rule are not checked against inputs"
+      },
+      {
+        "text": "Parameter: Default Value: Duration of each phase; Default Value: 30 seconds; Description: The software shall default to 30 seconds for duration of each phase in the Template Training and Protocol pages.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers in a general rule are not checked against inputs"
+      },
+      {
+        "text": "Parameter: Default Value: Time between phases; Default Value: 10 seconds; Description: The software shall default to 10 seconds for time between phases in the Template Training and Protocol pages.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers in a general rule are not checked against inputs"
+      },
+      {
+        "text": "Parameter: Default Value: Number of Phases; Default Value: 12; Description: The software shall default to 12 phases in the Template Training and Protocol pages.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers in a general rule are not checked against inputs"
+      },
+      {
+        "text": "Parameter: Default Value: Manual Threshold; Default Value: Auto-calculated threshold; Description: The software shall default to the auto-calculated threshold value for manual threshold setting.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Data Characteristics: All parameters adjusted during therapy sessions shall be saved and persist across sessions. The software shall save all user-adjusted settings in the Settings page and apply them upon subsequent access.",
+        "label": "proposal",
+        "chunk_ids": [
+          545,
+          546
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "names not found in cited chunks: Data Characteristics"
+      },
+      {
+        "text": "23 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  },
+  {
+    "section_id": "5",
+    "title": "Interfaces requirements",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "The software shall display a color touch LCD interface with a 22-inch screen.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide a user-friendly graphical user interface that is easy to use for therapists.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow customization of the GUI theme, font size, date and time, and password settings.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall include a library of anatomical images focused on muscles.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide therapeutic and device help content.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall include at least one game designed using models.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide templates for different physiotherapy goals, including improving balance, relaxation, strength, skill, and agility.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow users to create custom templates.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall categorize templates based on diseases that are indications for the device.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display real-time EMG signals from up to two channels.",
+        "label": "input",
+        "chunk_ids": [
+          533,
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display statistical parameters of the EMG signal, including Power, MVC, Peak, Minimum, Average, and Standard Deviation.",
+        "label": "proposal",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "names not found in cited chunks: Standard Deviation"
+      },
+      {
+        "text": "The software shall display all three channels simultaneously, including two EMG channels and one manometric pressure channel.",
+        "label": "input",
+        "chunk_ids": [
+          533,
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide automatic scaling to adjust the patient’s EMG signal to the actual level.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display vocal encouragement when the patient performs correctly during therapy.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display work/rest assessment by showing the EMG signal during work and rest periods.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow adjustment of the threshold in manual or automatic modes.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support two types of automatic threshold: constant and adaptive.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall calculate the constant threshold using the average of three maximum muscle contractions, each lasting 3 seconds.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall set the adaptive threshold to 80% of the previous work period’s average EMG value at the start of each new work period.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow adjustment of the following parameters: rest time (2–99 seconds), work time (2–99 seconds), number of trials (2–99), release threshold (1–10 μV), and contraction threshold (3–2000 μV).",
+        "label": "input",
+        "chunk_ids": [
+          532,
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow independent adjustment of parameters for each EMG channel.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display electrode placement instructions for each body area.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide exercise guidance to assist users during therapy.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display a control bar on the right side of the screen on all pages for quick access to Settings, Help, Back, Home, Patient Data, and User Name.",
+        "label": "input",
+        "chunk_ids": [
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the current time and date in the header of all pages.",
+        "label": "input",
+        "chunk_ids": [
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support a pressure input range of 0 to 300 mmHg (400 hPa) with an absolute tolerance of 10% and a resolution of 0.25 mmHg.",
+        "label": "input",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support EMG signal input in the range of 0.2 to 2000 μV RMS with a sensitivity of 0.1 μV RMS.",
+        "label": "input",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support selectable bandpass filters: Wide (18 Hz ± 4 Hz to 370 Hz ± 10%) and Narrow (100 Hz ± 5% to 370 Hz ± 10%).",
+        "label": "input",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall apply a notch filter at 50 Hz with a rejection of 33 dB and 0.1% accuracy.",
+        "label": "proposal",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers not found in cited chunks: 0.1"
+      },
+      {
+        "text": "The software shall display feedback on a secondary monitor to assist patients in observing their muscle function.",
+        "label": "input",
+        "chunk_ids": [
+          536
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall remove offset, baseline drift, ECG interference, and hum power noise from the sEMG signal.",
+        "label": "input",
+        "chunk_ids": [
+          536
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The hardware interface shall include two EMG channels and one manometric pressure channel.",
+        "label": "input",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The hardware interface shall support pre-gelled disposable electrodes (20 mm for EMG, 50 x 50 mm for reference).",
+        "label": "input",
+        "chunk_ids": [
+          537
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The hardware interface shall support vaginal and rectal pressure probes with a hose.",
+        "label": "input",
+        "chunk_ids": [
+          537
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The hardware interface shall support vaginal and rectal EMG probes.",
+        "label": "input",
+        "chunk_ids": [
+          537
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The hardware interface shall include a shielded reference cable and patient shielded EMG cable.",
+        "label": "input",
+        "chunk_ids": [
+          537
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The hardware interface shall support a latex air inflation balloon bulb pump valve for pressure probe operation.",
+        "label": "input",
+        "chunk_ids": [
+          537
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The hardware interface shall include a power cord for AC-powered operation.",
+        "label": "input",
+        "chunk_ids": [
+          537
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The hardware interface shall support lubricant gel for electrode application.",
+        "label": "input",
+        "chunk_ids": [
+          537
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The hardware interface shall include a condom for probe use.",
+        "label": "input",
+        "chunk_ids": [
+          537
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The device enclosure shall be the Apex Series Enclosure.",
+        "label": "input",
+        "chunk_ids": [
+          534
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The device shall be mounted on a trolley.",
+        "label": "input",
+        "chunk_ids": [
+          534
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The monitor shall be mounted on a holder that allows 360-degree rotation.",
+        "label": "input",
+        "chunk_ids": [
+          534
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The communication interface shall support data transfer to and from the device via a secondary monitor for feedback display.",
+        "label": "input",
+        "chunk_ids": [
+          536
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The audible interface shall provide sound feedback with options: On, Off, or Voice.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The audible interface shall allow adjustment of sound volume.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The audible interface shall provide vocal encouragement when the patient performs correctly during therapy.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "22 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  },
+  {
+    "section_id": "6",
+    "title": "Software-driven error messages",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "Column: Software-driven error message; Column: The software shall display an error message if the patient does not perform three maximum contractions during the auto-threshold procedure; Column: Audible warning: A tone shall sound for 2 seconds when the auto-threshold procedure fails to detect three valid maximum contractions.",
+        "label": "proposal",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers not found in cited chunks: 2"
+      },
+      {
+        "text": "Column: Software-driven error message; Column: The software shall display an error message if the auto-threshold procedure is initiated without a valid EMG signal; Column: Audible warning: A continuous beep shall sound until a valid signal is detected.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Column: Software-driven error message; Column: The software shall display an error message if the manual threshold value is set below zero during therapy; Column: Audible warning: A short beep shall sound when a negative threshold is attempted.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Column: Software-driven error message; Column: The software shall display an error message if the work time or rest time is set to zero in the Work/Rest protocol; Column: Audible warning: A single tone shall sound when invalid time values are entered.",
+        "label": "input",
+        "chunk_ids": [
+          546
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Column: Software-driven error message; Column: The software shall display an error message if the smoothing level is set to a value outside the range of 1 to 20; Column: Audible warning: A short beep shall sound when an invalid smoothing level is selected.",
+        "label": "proposal",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers not found in cited chunks: 1"
+      },
+      {
+        "text": "Column: Software-driven error message; Column: The software shall display an error message if the number of trials is set to zero in any game or protocol; Column: Audible warning: A single tone shall sound when a zero trial count is entered.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Column: Software-driven error message; Column: The software shall display an error message if the duration of each phase is set to zero in a protocol; Column: Audible warning: A short beep shall sound when a zero phase duration is entered.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Column: Software-driven error message; Column: The software shall display an error message if the time between phases is set to zero in a protocol; Column: Audible warning: A short beep shall sound when a zero inter-phase interval is entered.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Column: Software-driven error message; Column: The software shall display an error message if the upper threshold is set below the lower threshold in Work/Rest or Relaxation games; Column: Audible warning: A continuous beep shall sound until valid thresholds are set.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Column: Software-driven error message; Column: The software shall display an error message if the patient attempts to start a game without selecting a template in Template Training or Game of Models; Column: Audible warning: A short beep shall sound when no template is selected.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "10 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  },
+  {
+    "section_id": "7",
+    "title": "Security requirements",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "The software shall provide password protection for access to the login page.",
+        "label": "input",
+        "chunk_ids": [
+          538
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall protect the Settings page with password authentication.",
+        "label": "input",
+        "chunk_ids": [
+          539,
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow resetting to factory settings only after successful password authentication.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide a capability to reset the threshold manually during therapy sessions via the Settings page.",
+        "label": "input",
+        "chunk_ids": [
+          541,
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow manual adjustment of the threshold in the Settings page and during gameplay.",
+        "label": "input",
+        "chunk_ids": [
+          541,
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "10 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  },
+  {
+    "section_id": "8",
+    "title": "Usability engineering requirements",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "The software shall display a help page accessible from the control bar on all pages.",
+        "label": "input",
+        "chunk_ids": [
+          539,
+          540
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide therapeutic help, introduction help, about information, anatomy library, placement images, and complement exercises in the help section.",
+        "label": "input",
+        "chunk_ids": [
+          541,
+          542,
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display a control bar on the right side of all pages, containing Settings, Help, Back, Home, Patient Data, and User Name.",
+        "label": "input",
+        "chunk_ids": [
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the current time and date in the header of all pages.",
+        "label": "input",
+        "chunk_ids": [
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow the user to access the auto-threshold function from any page by pressing a button in the therapy settings.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "After pressing the auto-threshold button, the software shall display a dialog with the instruction: 'Please contract your target muscle with your maximum power for 3 times'.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow manual adjustment of the threshold during therapy sessions.",
+        "label": "input",
+        "chunk_ids": [
+          541,
+          546
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall save the auto-threshold value for a patient across all pages after it is set.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide a zero button in the therapy page to remove baseline noise when observed.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display negative EMG values during therapy sessions when using negative biofeedback.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display a bar graph showing real-time voltage during all games.",
+        "label": "input",
+        "chunk_ids": [
+          543,
+          544
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display both upper and lower thresholds on the bar graph during all games.",
+        "label": "input",
+        "chunk_ids": [
+          544
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow adjustment of manual threshold in the settings page and during gameplay.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display game-specific adjustable parameters including trials, thresholds, work time, rest time, duration of each phase, and time between phases.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display a score at the end of each game session based on deviation from the template line not exceeding 20%.",
+        "label": "input",
+        "chunk_ids": [
+          544
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the following parameters after ending a game: score, maximum voltage, minimum voltage, average voltage, and time.",
+        "label": "input",
+        "chunk_ids": [
+          544
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display rest average voltage and work average voltage after ending a lifting game.",
+        "label": "input",
+        "chunk_ids": [
+          544
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow the user to start, pause, and stop any game at any time.",
+        "label": "input",
+        "chunk_ids": [
+          544
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide auditory guidance during gameplay using vocal instructions.",
+        "label": "input",
+        "chunk_ids": [
+          544
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the following parameters during assessment recording: minimum, maximum, real-time voltage, average, and time.",
+        "label": "input",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the following parameters after stopping assessment recording: average EMG value, minimum, peak, SD, MVC, and power.",
+        "label": "input",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow adjustment of smoothing level during assessment recording, with 20 different levels available.",
+        "label": "input",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall use a moving average filter for signal smoothing during assessment recording.",
+        "label": "input",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the following parameters during Work/Rest recording: minimum, maximum, real-time voltage, time (reverse counter), average, and voltage bar graph.",
+        "label": "input",
+        "chunk_ids": [
+          546
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display thresholds on the bar graph during Work/Rest recording.",
+        "label": "input",
+        "chunk_ids": [
+          546
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow adjustment of threshold, release threshold, and smoothing during Work/Rest therapy sessions.",
+        "label": "input",
+        "chunk_ids": [
+          546
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display two tables after stopping Work/Rest recording: one for rest duration and one for work duration.",
+        "label": "input",
+        "chunk_ids": [
+          546
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "Each table displayed after Work/Rest recording shall include minimum, peak, SD, MVC, power, time, work average (in microvolts), and rest average (in microvolts).",
+        "label": "input",
+        "chunk_ids": [
+          546
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display onset average in seconds during Work/Rest recording, with values over 2 seconds ignored.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display release average in seconds during Work/Rest recording, with values over 2 seconds ignored.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow adjustment of protocol parameters including number of phases, trial number, duration of each phase, time between phases, smoothing, and template selection during therapy.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the protocol name on the protocol details page.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow adjustment of auditory biofeedback volume and setting for sound at, above, or below threshold in protocols.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display a close button and a confirmation (next) button on the protocol details page.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow selection of templates for each phase in protocols via a template selection button.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display total phases, real voltage, total treatment time, and work time of each phase during scrolling therapy sessions.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the vertical axis of the scrolling graph in percent, while the horizontal axis shall be unscaled.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow quick access to a list of templates from the therapy page.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display average, minimum, peak, SD, and MVC after stopping a protocol session.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall save all user-adjusted settings after they are applied.",
+        "label": "input",
+        "chunk_ids": [
+          541,
+          545,
+          546,
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "10 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  },
+  {
+    "section_id": "9",
+    "title": "Requirements related to methods of operation",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "The software shall display a Help section accessible from the Control Bar on all pages.",
+        "label": "input",
+        "chunk_ids": [
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The Help section shall include Therapeutic Help, Introduction Help, About, Anatomy Library & Placement images, and Complement Exercises.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow the user to access the Help section from any page via the Control Bar.",
+        "label": "input",
+        "chunk_ids": [
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display a control bar on the right side of all pages for quick access to Settings, Help, Back, Home, Patient Data, and User Name.",
+        "label": "input",
+        "chunk_ids": [
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the current time and date in the header of all pages.",
+        "label": "input",
+        "chunk_ids": [
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide an Auto-threshold button in the Therapy Settings page that, when pressed, opens a dialog with the instruction: 'Please contract your target muscle with your maximum power for 3 times'.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow the user to manually adjust the threshold during therapy sessions.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall automatically calculate the threshold using the method defined by Phenix, which involves three maximum contractions with the average of the peaks set as the threshold.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall save the auto-threshold value for a patient across all pages after it is set.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide a Zero button in the therapy page to reset baseline noise when observed.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display negative EMG values during therapy sessions when the Negative Biofeedback option is enabled in the Work/Rest page.",
+        "label": "input",
+        "chunk_ids": [
+          542
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide a Game section with four distinct games: one for all models, one for work/rest assessment, one for coordination, and one for relaxation.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display a bar graph during all games to show real-time EMG signal levels.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow the user to adjust the following parameters during the Game of Models: Trial, Model, Number of Phases (at least 12), Time between phases (in seconds), Duration of each phase (in seconds), Start/Pause, Manual Threshold, and Auto-threshold.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow the user to adjust the following parameters during the Game of Work/Rest Assessment and Relaxation: Trials, Upper threshold, Lower threshold, Work Time, Rest Time.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow the user to adjust the following parameters during the Game of Coordination: Accuracy, Delay, and Time.",
+        "label": "input",
+        "chunk_ids": [
+          543
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the following parameters after the end of any game: Score of the session, Maximum Voltage, Minimum Voltage, Average Voltage, Time, Rest Average Voltage (for lifting game), Work Average Voltage (for lifting game).",
+        "label": "input",
+        "chunk_ids": [
+          544
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the following parameters during any game: Real-time voltage, Voltage bar graph for real-time voltage, both thresholds on the bar graph, and time.",
+        "label": "input",
+        "chunk_ids": [
+          544
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide auditory guidance during gameplay using vocal instructions.",
+        "label": "input",
+        "chunk_ids": [
+          544
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall score the Game of Models based on deviation from the template line, where deviation exceeding 20% disqualifies a target from scoring.",
+        "label": "input",
+        "chunk_ids": [
+          544
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the total number of targets and the number of targets successfully reached in the Game of Models, each multiplied by ten for final score display.",
+        "label": "input",
+        "chunk_ids": [
+          544
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow the user to adjust smoothing levels during signal recording, with 20 different levels available.",
+        "label": "input",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall use a moving average filter for signal smoothing.",
+        "label": "input",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow the user to adjust manual threshold and smoothing during recording in the Assessment page.",
+        "label": "input",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the following parameters during Assessment recording: Minimum, Maximum, Real-Time Voltage, Average, and Time.",
+        "label": "input",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the following parameters after stopping Assessment recording: Average EMG Value, Minimum EMG value, Peak EMG value, SD, MVC, Power, and Time.",
+        "label": "proposal",
+        "chunk_ids": [
+          545
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "names not found in cited chunks: Minimum EMG, Peak EMG"
+      },
+      {
+        "text": "The software shall display the following parameters during Work/Rest recording: Minimum, Maximum, Real-Time Voltage, Time (reverse counter), Average, and Voltage bar graph with thresholds displayed.",
+        "label": "input",
+        "chunk_ids": [
+          546
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow the user to adjust manual threshold, release threshold, and smoothing during Work/Rest therapy sessions.",
+        "label": "input",
+        "chunk_ids": [
+          546
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display two tables after stopping Work/Rest recording: one for Rest duration and one for Work duration, each containing Minimum, Peak, SD, MVC, Power, Time, Work Average [uv], Rest Average [uv], Onset Average [sec], and Release Average [sec].",
+        "label": "proposal",
+        "chunk_ids": [
+          546
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "names not found in cited chunks: Release Average"
+      },
+      {
+        "text": "The software shall display the following parameters after stopping Protocol therapy: Average EMG Value, Minimum EMG value, Peak EMG value, SD, MVC.",
+        "label": "proposal",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "names not found in cited chunks: Minimum EMG, Peak EMG"
+      },
+      {
+        "text": "The software shall allow the user to adjust the following parameters during Protocol therapy: Manual threshold, Auto-threshold, Number of Phases, Trial No., Duration of each phase (in seconds), Time between phases (in seconds), Smoothing, and Template Selection.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow the user to select a template for each phase in Protocol therapy via a Template Selection button.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the following parameters during Protocol therapy scrolling: Total phases, Real voltage, Total Treatment Time, Work time of each phase.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display the vertical axis of the Protocol therapy scrolling graph in percent and the horizontal axis without scale.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow quick access to a list of templates from the therapy page.",
+        "label": "input",
+        "chunk_ids": [
+          547
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "10 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  },
+  {
+    "section_id": "10",
+    "title": "User documentation to be developed",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "The software shall provide a user manual titled 'User Manual for Biofeedback 760A' that includes setup, operation, and maintenance instructions.",
+        "label": "proposal",
+        "chunk_ids": [
+          525,
+          526,
+          527,
+          528,
+          529,
+          530,
+          531,
+          532,
+          533,
+          534,
+          535,
+          536,
+          537,
+          538,
+          539,
+          540,
+          541
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "names not found in cited chunks: User Manual"
+      },
+      {
+        "text": "The software shall provide a user manual titled 'Therapeutic Help Guide for Biofeedback 760A' that explains the use of therapeutic protocols and templates.",
+        "label": "proposal",
+        "chunk_ids": [
+          533,
+          539,
+          541
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers not found in cited chunks: 760"
+      },
+      {
+        "text": "The software shall provide a user manual titled 'Anatomy Library and Electrode Placement Guide for Biofeedback 760A' that includes anatomical images and correct electrode placement instructions.",
+        "label": "proposal",
+        "chunk_ids": [
+          533,
+          541
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers not found in cited chunks: 760"
+      },
+      {
+        "text": "The software shall provide a user manual titled 'Introduction Help and About Guide for Biofeedback 760A' that describes the device’s purpose, features, and general operation.",
+        "label": "proposal",
+        "chunk_ids": [
+          533,
+          541
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers not found in cited chunks: 760"
+      },
+      {
+        "text": "The software shall provide a user manual titled 'Complement Exercises Guide for Biofeedback 760A' that lists recommended exercises for specific indications.",
+        "label": "proposal",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers not found in cited chunks: 760"
+      },
+      {
+        "text": "16 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  },
+  {
+    "section_id": "11",
+    "title": "Regularity requirements",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "The software shall support automatic threshold calculation using the method defined by Phenix, which involves the patient performing three maximum contractions and setting the average of the three maximum peaks as the threshold.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow manual adjustment of the threshold during therapy sessions.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support adaptive threshold functionality, where the threshold is updated at the beginning of each work period to 80% of the previous work period's average EMG value.",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display real-time EMG signals on the user interface.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide visual feedback through a bar graph that adjusts automatically to the patient's actual EMG level.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display statistical parameters of the EMG signal, including Power, MVC, Peak, Minimum, Average, and Standard Deviation.",
+        "label": "proposal",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "names not found in cited chunks: Standard Deviation"
+      },
+      {
+        "text": "The software shall display work/rest assessment by showing the EMG signal during both work and rest periods.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide vocal encouragement when the patient performs correctly during a session.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support at least one game designed using anatomical models to guide patient exercises.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow customization of the user interface, including theme (Light/Dark), font size, date and time settings, and password definition.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall include a library of anatomical images focused on muscles for use in therapy guidance.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide therapeutic and device help content accessible from the user interface.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow creation of custom templates for different physiotherapy goals such as improving balance, relaxation, strength, skill, and agility.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall categorize templates based on diseases corresponding to the device’s indications.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support independent parameter adjustment for each of the two EMG channels.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow adjustment of work time, rest time, number of trials, release threshold, and contractional threshold.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support selectable bandpass filters with a wide bandwidth (18 Hz ± 4 Hz to 370 Hz ± 10%) and a narrow bandwidth (100 Hz ± 5% to 370 Hz ± 10%).",
+        "label": "input",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall include a notch filter at 50 Hz with an attenuation of 33 dB and 0.1% accuracy.",
+        "label": "proposal",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "numbers not found in cited chunks: 0.1"
+      },
+      {
+        "text": "The software shall support EMG signal processing to remove offset, baseline drift, ECG interference, and hum noise.",
+        "label": "input",
+        "chunk_ids": [
+          536
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display feedback on a secondary monitor to assist the patient in observing muscle function and focusing on improvement.",
+        "label": "input",
+        "chunk_ids": [
+          536
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support audio and visual feedback during biofeedback therapy sessions.",
+        "label": "input",
+        "chunk_ids": [
+          536
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display all three channels (two EMG, one pressure) simultaneously on the user interface.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support a login page for user authentication and access control.",
+        "label": "input",
+        "chunk_ids": [
+          538
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow storage and updating of patient data, including the ability to save favorite pages.",
+        "label": "input",
+        "chunk_ids": [
+          538
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display time and date in the header of all user interface pages.",
+        "label": "input",
+        "chunk_ids": [
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide a control bar on the right side of the display across all pages for quick access to Settings, Help, Back, Home, Patient Data, and User Name.",
+        "label": "input",
+        "chunk_ids": [
+          539
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support the display of a quality of life factor diagram based on average work/rest time across treatment sessions.",
+        "label": "proposal",
+        "chunk_ids": [
+          535
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "proposal, needs engineer approval"
+      },
+      {
+        "text": "The software shall support integration of stimulators with EMG channels.",
+        "label": "proposal",
+        "chunk_ids": [
+          535
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "proposal, needs engineer approval"
+      },
+      {
+        "text": "The software shall support a patient database for storing treatment history and personal data.",
+        "label": "proposal",
+        "chunk_ids": [
+          535
+        ],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "proposal, needs engineer approval"
+      },
+      {
+        "text": "22 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  },
+  {
+    "section_id": "12",
+    "title": "Applicable risk control measures",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "The software shall provide a password-protected login to restrict access to authorized users; Column: Password; Column: Login page",
+        "label": "input",
+        "chunk_ids": [
+          538
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display real-time EMG signals on the screen during therapy sessions; Column: Real-time EMG signal; Column: Display",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide automatic threshold calculation using a method based on three maximum muscle contractions, averaging the peaks to set the threshold; Column: Automatic threshold; Column: Phenix method",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow manual adjustment of the threshold during therapy sessions; Column: Manual threshold adjustment; Column: Adjustment",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall implement an adaptive threshold that updates each work period by setting the new threshold to 80% of the previous work average EMG; Column: Adaptive threshold; Column: Auto threshold during EMG Session",
+        "label": "input",
+        "chunk_ids": [
+          541
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide visual and auditory feedback during biofeedback sessions; Column: Visual feedback; Column: Auditory feedback",
+        "label": "input",
+        "chunk_ids": [
+          536
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display a game interface to guide patient engagement during therapy; Column: Game; Column: Interface",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide a work/rest timer with configurable durations between 2 and 99 seconds; Column: Work/Rest timer; Column: Configurable periods",
+        "label": "input",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow independent configuration of parameters for each EMG channel; Column: Independent channel control; Column: Parameters",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display statistical parameters of the EMG signal including Power, MVC, Peak, Minimum, Average, and SD; Column: Statistical parameters; Column: Display",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide a customizable user interface with options for theme (Light/Dark), font size, and date/time settings; Column: Customizable GUI; Column: Theme, Font Size, Date and Time",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide a library of anatomical images focused on muscles for guidance in electrode placement; Column: Anatomy library; Column: Muscles",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide therapeutic and device help content accessible from the user interface; Column: Help; Column: Therapeutic and device help",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support automatic scaling of patient EMG signals to match actual physiological levels; Column: Auto scale; Column: Adjusting patient’s EMG",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide vocal encouragement when the patient performs correctly during therapy; Column: Vocal encouragement; Column: Feedback",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "22 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  },
+  {
+    "section_id": "13",
+    "title": "User maintenance requirements",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "The software shall provide guidance on cleaning surface electrodes after each use.",
+        "label": "input",
+        "chunk_ids": [
+          528
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall advise applying a good ionic conductive gel at each use of surface electrodes.",
+        "label": "input",
+        "chunk_ids": [
+          528
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall recommend using quality adhesive tape or self-adhesive electrodes to maintain electrode position.",
+        "label": "input",
+        "chunk_ids": [
+          528
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall suggest lightly taping electrode leads to the skin surface when significant limb movement is expected.",
+        "label": "input",
+        "chunk_ids": [
+          528
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide guidance on orienting electrodes in parallel with dominant muscle fibres to minimize signal cancellation.",
+        "label": "input",
+        "chunk_ids": [
+          528
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall include instructions for minimizing motion artefact during electrode use.",
+        "label": "input",
+        "chunk_ids": [
+          528
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support transport of the device using the trolley provided with the system.",
+        "label": "input",
+        "chunk_ids": [
+          534
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display real-time EMG signal to assist in monitoring during use.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow adjustment of the threshold in both manual and automatic modes.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support automatic threshold adjustment in constant and adaptive forms.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall enable independent parameter adjustment for each EMG channel.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide customizable templates for different physiotherapy goals such as strength, balance, and relaxation.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall include a library of anatomical images focused on muscles to support electrode placement.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display statistical parameters of the EMG signal including Power, MVC, Peak, Minimum, Average, and SD.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide vocal encouragement when the patient performs correctly.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support real-time display of work/rest assessment using EMG signal.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow auto-scaling to adjust patient EMG levels to the actual measurement range.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display feedback on a secondary monitor to help patients observe muscle function.",
+        "label": "input",
+        "chunk_ids": [
+          536
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support the use of two EMG channels and one pressure channel simultaneously.",
+        "label": "input",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall provide selectable bandpass filters with wide (18 Hz to 370 Hz) and narrow (100 Hz to 370 Hz) bandwidths.",
+        "label": "input",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall include a notch filter to remove 50 Hz power noise with 33 dB attenuation.",
+        "label": "input",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support adjustable work and rest periods between 2 and 99 seconds.",
+        "label": "input",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall allow adjustment of release threshold between 1 and 10 μV.",
+        "label": "input",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall support a number of trials between 2 and 99.",
+        "label": "input",
+        "chunk_ids": [
+          532
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "The software shall display EMG signal in both graphical and numerical formats for real-time feedback.",
+        "label": "input",
+        "chunk_ids": [
+          533
+        ],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      },
+      {
+        "text": "2 input chunk(s) did not fit and were not used. This section may be incomplete.",
+        "label": "proposal",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": true,
+        "review_reason": "input truncated"
+      }
+    ]
+  },
+  {
+    "section_id": "14",
+    "title": "Data definition and database requirements",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "No specific requirement is needed.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      }
+    ]
+  },
+  {
+    "section_id": "15",
+    "title": "Installation and acceptance requirements at the operation and maintenance site",
+    "status": "generated",
+    "statements": [
+      {
+        "text": "No specific requirement is needed.",
+        "label": "general_rule",
+        "chunk_ids": [],
+        "decision_key": null,
+        "needs_review": false,
+        "review_reason": null
+      }
+    ]
+  }
+]

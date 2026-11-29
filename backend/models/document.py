@@ -34,7 +34,7 @@ class GeneratedDocument(Base):
     reference_doc_hash: Mapped[str] = mapped_column(String(64), nullable=True)
     status: Mapped[str] = mapped_column(
         String(50), default="pending"
-    )  # pending, processing, completed, failed
+    )  # pending, processing, completed, failed, not_implemented
     progress_pct: Mapped[int] = mapped_column(Integer, default=0)
     current_section: Mapped[str] = mapped_column(String(255), nullable=True)
     result_sections: Mapped[dict] = mapped_column(JSONB, nullable=True)
@@ -44,3 +44,9 @@ class GeneratedDocument(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     completed_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # Which output this job produced: "srs", "sad" or "sdlc" (migration 0014).
+    # NULL for jobs created by the older Reference-editing path.
+    output_type: Mapped[str] = mapped_column(String(20), nullable=True)
+    # Full section drafts of a generated SRS: a list of SectionDraft dicts
+    # (statements with labels, evidence chunk ids and review flags).
+    result_drafts: Mapped[list] = mapped_column(JSONB, nullable=True)

@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     
 
-    ollama_url: str = "http://localhost:11434/v1"
+    ollama_url: str = "http://localhost:11435"
     # Native Ollama API (/api/chat) instead of the OpenAI-compatible endpoint.
     # It is the only way to turn "thinking" off and to set the context size.
     ollama_native_api: bool = False

@@ -1,0 +1,1913 @@
+﻿=== frontend\src\layouts\Sidebar.tsx ===
+
+import { NavLink } from "react-router-dom";
+
+const items = [
+  { to: "/", label: "Dashboard" },
+  { to: "/devices", label: "Devices" },
+  { to: "/references", label: "Reference Documents" },
+  { to: "/generate", label: "Generate" },
+  { to: "/history", label: "History" },
+  { to: "/settings", label: "Settings" },
+];
+
+export default function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; onClose: () => void }) {
+  const nav = (
+    <nav className="px-2 space-y-1">
+      {items.map((item) => (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.to === "/"}
+          onClick={onClose}
+          className={({ isActive }) =>
+            `block rounded-md px-3 py-2 text-sm font-medium ${
+              isActive ? "bg-blue-50 text-blue-600" : "text-gray-700 hover:bg-gray-50"
+            }`
+          }
+        >
+          {item.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+
+  return (
+    <>
+      {/* Desktop sidebar */}
+      <aside className="w-64 bg-white border-r border-gray-200 hidden md:block">
+        <div className="p-4">
+          <h2 className="text-lg font-semibold text-gray-800">DocGen</h2>
+        </div>
+        {nav}
+      </aside>
+
+      {/* Mobile sidebar overlay */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div className="fixed inset-0 bg-black/50" onClick={onClose} />
+          <aside className="relative w-64 bg-white h-full shadow-xl">
+            <div className="flex items-center justify-between p-4 border-b border-gray-200">
+              <h2 className="text-lg font-semibold text-gray-800">DocGen</h2>
+              <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+                Close
+              </button>
+            </div>
+            {nav}
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}
+
+=== frontend\src\routes\index.tsx ===
+import { createBrowserRouter } from "react-router-dom";
+import ProtectedRoute from "@/components/ProtectedRoute";
+import AppLayout from "@/layouts/AppLayout";
+import Login from "@/pages/Login";
+import Dashboard from "@/pages/Dashboard";
+import Devices from "@/pages/Devices";
+import References from "@/pages/References";
+import Generate from "@/pages/Generate";
+import History from "@/pages/History";
+import Settings from "@/pages/Settings";
+
+export const router = createBrowserRouter([
+  {
+    path: "/login",
+    element: <Login />,
+  },
+  {
+    path: "/",
+    element: (
+      <ProtectedRoute>
+        <AppLayout />
+      </ProtectedRoute>
+    ),
+    children: [
+      { index: true, element: <Dashboard /> },
+      { path: "devices", element: <Devices /> },
+      { path: "references", element: <References /> },
+      { path: "generate", element: <Generate /> },
+      { path: "history", element: <History /> },
+      { path: "settings", element: <Settings /> },
+    ],
+  },
+]);
+
+=== frontend\src\pages\Devices.tsx ===
+import { useState, useRef, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { devicesApi } from "@/services/api";
+import type {
+  Device,
+  DeviceCreate,
+  DeviceUpdate,
+  DeviceSpec,
+  DeviceAlarm,
+  SerialCommand,
+  DeviceDocument,
+  DeviceDocumentSection,
+  DeviceInputType,
+} from "@/types";
+
+const INPUT_TYPE_LABELS: Record<DeviceInputType, string> = {
+  concept: "Concept",
+  gui_input: "GUI input",
+  driver_input: "Driver input",
+  hardware_design: "Hardware design",
+  other: "Other",
+};
+
+const STATUS_STYLES: Record<string, string> = {
+  parsed: "bg-green-50 text-green-700",
+  skipped: "bg-yellow-50 text-yellow-700",
+  failed: "bg-red-50 text-red-700",
+};
+
+/** Input types that appear on more than one file of the same device. */
+function duplicateInputTypes(documents: DeviceDocument[]): DeviceInputType[] {
+  const counts = new Map<DeviceInputType, number>();
+  for (const doc of documents) {
+    if (doc.input_type) counts.set(doc.input_type, (counts.get(doc.input_type) ?? 0) + 1);
+  }
+  return [...counts.entries()].filter(([, n]) => n > 1).map(([type]) => type);
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+  return `${value.toFixed(1)} ${units[unitIndex]}`;
+}
+
+/**
+ * Figure images sit behind the same bearer-token auth as every other API
+ * call, so a plain <img src="/devices/.../images/..."> would get a 401 -
+ * the browser never attaches the app's Authorization header to it. This
+ * fetches the bytes through axios instead and renders them as a local
+ * object URL, revoking it on unmount/change to avoid leaking memory.
+ */
+function DeviceFigureImage({
+  documentId,
+  relId,
+  altText,
+}: {
+  documentId: string;
+  relId: string;
+  altText: string | null;
+}) {
+  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let currentUrl: string | null = null;
+    let cancelled = false;
+
+    devicesApi
+      .image(documentId, relId)
+      .then((blob) => {
+        if (cancelled) return;
+        currentUrl = URL.createObjectURL(blob);
+        setObjectUrl(currentUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+
+    return () => {
+      cancelled = true;
+      if (currentUrl) URL.revokeObjectURL(currentUrl);
+    };
+  }, [documentId, relId]);
+
+  if (failed) {
+    return <p className="text-xs text-red-500">Failed to load image.</p>;
+  }
+  if (!objectUrl) {
+    return <div className="h-24 w-24 animate-pulse rounded-md bg-gray-100" />;
+  }
+  return (
+    <img
+      src={objectUrl}
+      alt={altText ?? "Extracted figure"}
+      className="max-h-64 max-w-full rounded-md border border-gray-200 object-contain"
+    />
+  );
+}
+
+const emptyCreate: DeviceCreate = {
+  name: "",
+  model: "",
+  document_code: "",
+  safety_class: "B",
+  driver_version: "",
+  gui_version: "",
+  specs: [],
+  alarms: [],
+  commands: [],
+};
+
+export default function Devices() {
+  const queryClient = useQueryClient();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<DeviceCreate | DeviceUpdate>(emptyCreate);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const [search, setSearch] = useState("");
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [attachDevice, setAttachDevice] = useState<Device | null>(null);
+  const [attachType, setAttachType] = useState<DeviceInputType>("concept");
+  const limit = 20;
+
+  const [sectionsDoc, setSectionsDoc] = useState<DeviceDocument | null>(null);
+  const [sections, setSections] = useState<DeviceDocumentSection[]>([]);
+  const [sectionsLoading, setSectionsLoading] = useState(false);
+
+  const openSections = async (doc: DeviceDocument) => {
+    setSectionsDoc(doc);
+    setSectionsLoading(true);
+    try {
+      const data = await devicesApi.sections(doc.id);
+      setSections(data);
+    } catch {
+      setSections([]);
+    } finally {
+      setSectionsLoading(false);
+    }
+  };
+
+  const closeSections = () => {
+    setSectionsDoc(null);
+    setSections([]);
+  };
+
+  const {
+    data: deviceResponse,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ["devices", page, search],
+    queryFn: () => devicesApi.list({ skip: page * limit, limit, search: search || undefined }),
+  });
+
+  const devices = deviceResponse?.items ?? [];
+  const total = deviceResponse?.total ?? 0;
+  const totalPages = Math.ceil(total / limit);
+
+  const createMutation = useMutation({
+    mutationFn: devicesApi.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["devices"], exact: false });
+      closeModal();
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: DeviceUpdate }) =>
+      devicesApi.update(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["devices"], exact: false });
+      closeModal();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: devicesApi.remove,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["devices"], exact: false });
+      setDeleteId(null);
+    },
+  });
+
+  const uploadMutation = useMutation({
+    mutationFn: devicesApi.upload,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["devices"], exact: false });
+      setUploadOpen(false);
+    },
+  });
+
+  const attachMutation = useMutation({
+    mutationFn: ({ deviceId, file, type }: { deviceId: string; file: File; type: DeviceInputType }) =>
+      devicesApi.attach(deviceId, file, type),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["devices"], exact: false });
+      setAttachDevice(null);
+    },
+  });
+
+  const handleAttachFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && attachDevice) {
+      attachMutation.mutate({ deviceId: attachDevice.id, file, type: attachType });
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      uploadMutation.mutate(file);
+    }
+  };
+
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({ ...emptyCreate, specs: [], alarms: [], commands: [] });
+    setIsModalOpen(true);
+  };
+
+  const openEdit = (device: Device) => {
+    setEditingId(device.id);
+    setForm({
+      name: device.name,
+      model: device.model || "",
+      document_code: device.document_code || "",
+      safety_class: device.safety_class,
+      driver_version: device.driver_version || "",
+      gui_version: device.gui_version || "",
+      specs: device.specs.map((s) => ({
+        category: s.category,
+        spec_key: s.spec_key,
+        spec_value: s.spec_value,
+        spec_unit: s.spec_unit || "",
+      })),
+      alarms: device.alarms.map((a) => ({
+        priority: a.priority || "",
+        condition: a.condition,
+        text_shown: a.text_shown || "",
+        indicator_light: a.indicator_light || "",
+        indicator_sound: a.indicator_sound,
+        required_action: a.required_action || "",
+        alarm_order: a.alarm_order,
+      })),
+      commands: device.commands.map((c) => ({
+        direction: c.direction || "",
+        command_name: c.command_name,
+        description: c.description || "",
+        laser_a_mapping: c.laser_a_mapping || "",
+        laser_b_mapping: c.laser_b_mapping || "",
+        command_order: c.command_order,
+      })),
+    });
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setEditingId(null);
+    setForm({ ...emptyCreate, specs: [], alarms: [], commands: [] });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingId) {
+      updateMutation.mutate({ id: editingId, payload: form as DeviceUpdate });
+    } else {
+      createMutation.mutate(form as DeviceCreate);
+    }
+  };
+
+  const updateField = (field: string, value: string | boolean | number | undefined) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const updateArrayItem = <T extends DeviceSpec | DeviceAlarm | SerialCommand>(
+    field: "specs" | "alarms" | "commands",
+    index: number,
+    item: T,
+  ) => {
+    setForm((prev) => {
+      const arr = [...(prev[field] as T[])];
+      arr[index] = item;
+      return { ...prev, [field]: arr };
+    });
+  };
+
+  const addArrayItem = (field: "specs" | "alarms" | "commands") => {
+    let empty: DeviceSpec | DeviceAlarm | SerialCommand;
+    if (field === "specs") empty = { category: "", spec_key: "", spec_value: "", spec_unit: "" };
+    else if (field === "alarms") empty = { condition: "", indicator_sound: false };
+    else empty = { command_name: "" };
+
+    setForm((prev) => ({
+      ...prev,
+      [field]: [...(prev[field] as unknown[]), empty],
+    }));
+  };
+
+  const removeArrayItem = (field: "specs" | "alarms" | "commands", index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      [field]: (prev[field] as unknown[]).filter((_, i) => i !== index),
+    }));
+  };
+
+  const isPending = createMutation.isPending || updateMutation.isPending;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Devices</h1>
+          <p className="mt-1 text-sm text-gray-500">Manage devices and their specifications.</p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setUploadOpen(true)}
+            className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Upload Device
+          </button>
+          <button
+            onClick={openCreate}
+            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            Create Device
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-md bg-red-50 p-4 text-sm text-red-800">Failed to load devices.</div>
+      )}
+
+      <div className="flex items-center gap-4">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+          placeholder="Search devices..."
+          className="block w-full max-w-sm rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
+        />
+      </div>
+
+      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+        <table className="min-w-full divide-y divide-gray-200">
+          <thead className="bg-gray-50">
+            <tr>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                Name
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                Model
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                Safety
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                Driver / GUI
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                Created
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                Documents
+              </th>
+              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {isLoading && (
+              <tr>
+                <td colSpan={7} className="px-4 py-6 text-center text-sm text-gray-500">
+                  Loading devices...
+                </td>
+              </tr>
+            )}
+            {!isLoading && devices.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-6 text-center text-sm text-gray-500">
+                  No devices found. Create one to get started.
+                </td>
+              </tr>
+            )}
+            {devices.map((device) => (
+              <tr key={device.id} className="hover:bg-gray-50">
+                <td className="px-4 py-3 text-sm font-medium text-gray-900">{device.name}</td>
+                <td className="px-4 py-3 text-sm text-gray-600">{device.model || "-"}</td>
+                <td className="px-4 py-3 text-sm text-gray-600">{device.safety_class}</td>
+                <td className="px-4 py-3 text-sm text-gray-600">
+                  {device.driver_version || "-"} / {device.gui_version || "-"}
+                </td>
+                <td className="px-4 py-3 text-sm text-gray-600">
+                  {device.created_at ? new Date(device.created_at).toLocaleDateString() : "-"}
+                </td>
+                <td className="px-4 py-3 text-sm text-gray-600">
+                  {device.documents && device.documents.length > 0 ? (
+                    <ul className="space-y-1">
+                      {device.documents.map((doc) => (
+                        <li key={doc.id} className="truncate" title={doc.filename}>
+                          {doc.input_type && (
+                            <span className="mr-1 rounded bg-blue-50 px-1.5 py-0.5 text-xs text-blue-700">
+                              {INPUT_TYPE_LABELS[doc.input_type]}
+                            </span>
+                          )}
+                          {doc.filename}{" "}
+                          <span className="text-xs text-gray-400">
+                            ({formatFileSize(doc.file_size)})
+                          </span>{" "}
+                          <button
+                            onClick={() => openSections(doc)}
+                            className="text-xs text-blue-600 hover:text-blue-800"
+                          >
+                            Sections
+                          </button>
+                          {doc.processing_status && (
+                            <span
+                              className={`ml-2 rounded px-1.5 py-0.5 text-xs ${
+                                STATUS_STYLES[doc.processing_status] ?? "bg-gray-50 text-gray-600"
+                              }`}
+                              title={doc.processing_note ?? undefined}
+                            >
+                              {doc.processing_status}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                      {duplicateInputTypes(device.documents).map((type) => (
+                        <li key={`dup-${type}`} className="text-xs text-yellow-700">
+                          Warning: more than one "{INPUT_TYPE_LABELS[type]}" file attached.
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    "-"
+                  )}
+                </td>
+                <td className="px-4 py-3 text-right text-sm">
+                  <button
+                    onClick={() => {
+                      attachMutation.reset();
+                      setAttachType("concept");
+                      setAttachDevice(device);
+                    }}
+                    className="mr-3 text-blue-600 hover:text-blue-800"
+                  >
+                    Add input
+                  </button>
+                  <button
+                    onClick={() => openEdit(device)}
+                    className="mr-3 text-blue-600 hover:text-blue-800"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => setDeleteId(device.id)}
+                    className="text-red-600 hover:text-red-800"
+                  >
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-gray-600">
+            Showing {page * limit + 1}–{Math.min((page + 1) * limit, total)} of {total} devices
+          </p>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              disabled={page === 0}
+              className="rounded-md border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              onClick={() => setPage((p) => p + 1)}
+              disabled={page >= totalPages - 1}
+              className="rounded-md border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Create / Edit Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-gray-900">
+                {editingId ? "Edit Device" : "Create Device"}
+              </h2>
+              <button onClick={closeModal} className="text-gray-400 hover:text-gray-600">
+                Close
+              </button>
+            </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Name</label>
+                  <input
+                    required
+                    value={form.name}
+                    onChange={(e) => updateField("name", e.target.value)}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Model</label>
+                  <input
+                    value={form.model as string}
+                    onChange={(e) => updateField("model", e.target.value)}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Document Code</label>
+                  <input
+                    value={form.document_code as string}
+                    onChange={(e) => updateField("document_code", e.target.value)}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Safety Class</label>
+                  <select
+                    value={form.safety_class as string}
+                    onChange={(e) => updateField("safety_class", e.target.value)}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
+                  >
+                    <option value="A">A</option>
+                    <option value="B">B</option>
+                    <option value="C">C</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Driver Version</label>
+                  <input
+                    value={form.driver_version as string}
+                    onChange={(e) => updateField("driver_version", e.target.value)}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">GUI Version</label>
+                  <input
+                    value={form.gui_version as string}
+                    onChange={(e) => updateField("gui_version", e.target.value)}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Specs */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="block text-sm font-medium text-gray-700">Specs</label>
+                  <button
+                    type="button"
+                    onClick={() => addArrayItem("specs")}
+                    className="text-xs text-blue-600 hover:text-blue-800"
+                  >
+                    Add Spec
+                  </button>
+                </div>
+                <div className="mt-2 space-y-2">
+                  {(form.specs as DeviceSpec[]).map((spec, idx) => (
+                    <div key={idx} className="grid grid-cols-1 gap-2 md:grid-cols-5">
+                      <input
+                        placeholder="Category"
+                        value={spec.category}
+                        onChange={(e) =>
+                          updateArrayItem("specs", idx, { ...spec, category: e.target.value })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <input
+                        placeholder="Key"
+                        value={spec.spec_key}
+                        onChange={(e) =>
+                          updateArrayItem("specs", idx, { ...spec, spec_key: e.target.value })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <input
+                        placeholder="Value"
+                        value={spec.spec_value}
+                        onChange={(e) =>
+                          updateArrayItem("specs", idx, { ...spec, spec_value: e.target.value })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <input
+                        placeholder="Unit"
+                        value={spec.spec_unit || ""}
+                        onChange={(e) =>
+                          updateArrayItem("specs", idx, { ...spec, spec_unit: e.target.value })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeArrayItem("specs", idx)}
+                        className="text-xs text-red-600"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Alarms */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="block text-sm font-medium text-gray-700">Alarms</label>
+                  <button
+                    type="button"
+                    onClick={() => addArrayItem("alarms")}
+                    className="text-xs text-blue-600 hover:text-blue-800"
+                  >
+                    Add Alarm
+                  </button>
+                </div>
+                <div className="mt-2 space-y-2">
+                  {(form.alarms as DeviceAlarm[]).map((alarm, idx) => (
+                    <div key={idx} className="grid grid-cols-1 gap-2 md:grid-cols-6">
+                      <input
+                        placeholder="Priority"
+                        value={alarm.priority || ""}
+                        onChange={(e) =>
+                          updateArrayItem("alarms", idx, { ...alarm, priority: e.target.value })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <input
+                        placeholder="Condition"
+                        value={alarm.condition}
+                        onChange={(e) =>
+                          updateArrayItem("alarms", idx, { ...alarm, condition: e.target.value })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <input
+                        placeholder="Text Shown"
+                        value={alarm.text_shown || ""}
+                        onChange={(e) =>
+                          updateArrayItem("alarms", idx, { ...alarm, text_shown: e.target.value })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <input
+                        placeholder="Indicator Light"
+                        value={alarm.indicator_light || ""}
+                        onChange={(e) =>
+                          updateArrayItem("alarms", idx, {
+                            ...alarm,
+                            indicator_light: e.target.value,
+                          })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <label className="flex items-center gap-1 text-xs text-gray-600">
+                        <input
+                          type="checkbox"
+                          checked={alarm.indicator_sound}
+                          onChange={(e) =>
+                            updateArrayItem("alarms", idx, {
+                              ...alarm,
+                              indicator_sound: e.target.checked,
+                            })
+                          }
+                        />
+                        Sound
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => removeArrayItem("alarms", idx)}
+                        className="text-xs text-red-600"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Commands */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="block text-sm font-medium text-gray-700">Commands</label>
+                  <button
+                    type="button"
+                    onClick={() => addArrayItem("commands")}
+                    className="text-xs text-blue-600 hover:text-blue-800"
+                  >
+                    Add Command
+                  </button>
+                </div>
+                <div className="mt-2 space-y-2">
+                  {(form.commands as SerialCommand[]).map((cmd, idx) => (
+                    <div key={idx} className="grid grid-cols-1 gap-2 md:grid-cols-6">
+                      <input
+                        placeholder="Direction"
+                        value={cmd.direction || ""}
+                        onChange={(e) =>
+                          updateArrayItem("commands", idx, { ...cmd, direction: e.target.value })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <input
+                        placeholder="Command Name"
+                        value={cmd.command_name}
+                        onChange={(e) =>
+                          updateArrayItem("commands", idx, { ...cmd, command_name: e.target.value })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <input
+                        placeholder="Description"
+                        value={cmd.description || ""}
+                        onChange={(e) =>
+                          updateArrayItem("commands", idx, { ...cmd, description: e.target.value })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <input
+                        placeholder="Laser A"
+                        value={cmd.laser_a_mapping || ""}
+                        onChange={(e) =>
+                          updateArrayItem("commands", idx, {
+                            ...cmd,
+                            laser_a_mapping: e.target.value,
+                          })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <input
+                        placeholder="Laser B"
+                        value={cmd.laser_b_mapping || ""}
+                        onChange={(e) =>
+                          updateArrayItem("commands", idx, {
+                            ...cmd,
+                            laser_b_mapping: e.target.value,
+                          })
+                        }
+                        className="rounded-md border border-gray-300 px-2 py-1 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeArrayItem("commands", idx)}
+                        className="text-xs text-red-600"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {editingId ? "Update" : "Create"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Upload Device Modal */}
+      {uploadOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-gray-900">Upload Device</h2>
+              <button
+                onClick={() => setUploadOpen(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                Close
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Select a file</label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".docx,.doc,.pdf"
+                  onChange={handleFileChange}
+                  className="mt-1 block w-full text-sm text-gray-600 file:mr-4 file:rounded-md file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
+                />
+                <p className="mt-1 text-xs text-gray-500">.docx, .doc, or .pdf — up to 50 MB.</p>
+              </div>
+              {uploadMutation.isPending && (
+                <p className="text-sm text-gray-500">Uploading...</p>
+              )}
+              {uploadMutation.isError && (
+                <p className="text-sm text-red-600">
+                  {(uploadMutation.error as { response?: { data?: { detail?: string } } })?.response?.data
+                    ?.detail || "Upload failed. Please try again."}
+                </p>
+              )}
+              {uploadMutation.isSuccess && (
+                <p className="text-sm text-green-600">Upload successful!</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Input File Modal */}
+      {attachDevice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-gray-900">
+                Add input file to {attachDevice.name}
+              </h2>
+              <button
+                onClick={() => setAttachDevice(null)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                Close
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Input type</label>
+                <select
+                  value={attachType}
+                  onChange={(e) => setAttachType(e.target.value as DeviceInputType)}
+                  className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                >
+                  {(Object.keys(INPUT_TYPE_LABELS) as DeviceInputType[]).map((type) => (
+                    <option key={type} value={type}>
+                      {INPUT_TYPE_LABELS[type]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Select a file</label>
+                <input
+                  type="file"
+                  accept=".docx,.doc,.pdf"
+                  onChange={handleAttachFileChange}
+                  className="mt-1 block w-full text-sm text-gray-600 file:mr-4 file:rounded-md file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  .docx is parsed. .doc and .pdf are stored but need conversion to .docx.
+                </p>
+              </div>
+              {attachMutation.isPending && <p className="text-sm text-gray-500">Uploading...</p>}
+              {attachMutation.isError && (
+                <p className="text-sm text-red-600">
+                  {(attachMutation.error as { response?: { data?: { detail?: string } } })?.response
+                    ?.data?.detail || "Upload failed. Please try again."}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sections Drawer */}
+      {sectionsDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="max-h-[80vh] w-full max-w-2xl overflow-hidden rounded-lg bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">Sections</h3>
+                <p className="text-sm text-gray-500">{sectionsDoc.filename}</p>
+              </div>
+              <button onClick={closeSections} className="text-gray-400 hover:text-gray-600">
+                Close
+              </button>
+            </div>
+            <div className="max-h-[60vh] overflow-y-auto p-6">
+              {sectionsLoading ? (
+                <p className="text-sm text-gray-500">Loading sections...</p>
+              ) : sections.length === 0 ? (
+                <p className="text-sm text-gray-500">
+                  No sections found (only .docx uploads are parsed).
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {sections.map((section, idx) => (
+                    <div key={idx} className="rounded-md border border-gray-200 p-4">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-sm font-medium text-gray-900">
+                          {section.section_name}
+                        </h4>
+                        <span className="text-xs text-gray-500">{section.section_type}</span>
+                      </div>
+                      {section.parent_section && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          Parent: {section.parent_section}
+                        </p>
+                      )}
+                      <p className="mt-2 text-sm text-gray-600">{section.content_preview}</p>
+                      {section.figures.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-3">
+                          {section.figures.map((fig) => (
+                            <DeviceFigureImage
+                              key={fig.rel_id}
+                              documentId={sectionsDoc.id}
+                              relId={fig.rel_id}
+                              altText={fig.alt_text}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation */}
+      {deleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-semibold text-gray-900">Delete Device</h3>
+            <p className="mt-2 text-sm text-gray-600">
+              Are you sure you want to delete this device? This action cannot be undone.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                onClick={() => setDeleteId(null)}
+                className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => deleteMutation.mutate(deleteId)}
+                disabled={deleteMutation.isPending}
+                className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+=== frontend\src\pages\Generate.tsx ===
+import { useState, useEffect, useRef } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { devicesApi, referencesApi, documentsApi } from "@/services/api";
+
+type JobStatus = "idle" | "pending" | "processing" | "completed" | "failed";
+
+interface ProgressEvent {
+  job_id: string;
+  status: JobStatus;
+  current_section: string | null;
+  progress_pct: number;
+  error_message: string | null;
+}
+
+export default function Generate() {
+  const [deviceId, setDeviceId] = useState("");
+  const [referenceId, setReferenceId] = useState("");
+  const [useActiveReference, setUseActiveReference] = useState(true);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [progress, setProgress] = useState<ProgressEvent | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+
+  const { data: devicesResponse, isLoading: devicesLoading } = useQuery({
+    queryKey: ["devices", "all"],
+    queryFn: () => devicesApi.list({ limit: 200 }),
+  });
+  const devices = devicesResponse?.items ?? [];
+  const selectedDevice = devices.find((d) => d.id === deviceId);
+  // Deterministic tie-break: newest created_at first, then id as fallback -
+  // no implicit "just pick one" ambiguity when timestamps collide.
+  const deviceDocuments = [...(selectedDevice?.documents ?? [])].sort((a, b) => {
+    const byDate = (b.created_at ?? "").localeCompare(a.created_at ?? "");
+    return byDate !== 0 ? byDate : b.id.localeCompare(a.id);
+  });
+  const selectedDeviceDocument = deviceDocuments[0];
+
+  const { data: references = [], isLoading: referencesLoading } = useQuery({
+    queryKey: ["references"],
+    queryFn: referencesApi.list,
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: documentsApi.generate,
+    onSuccess: (data) => {
+      setJobId(data.job_id);
+      setProgress(null);
+      setError(null);
+    },
+    onError: (err: unknown) => {
+      setError(err instanceof Error ? err.message : "Generation failed");
+    },
+  });
+
+  useEffect(() => {
+    if (!jobId) return;
+
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+      setError("Your session has expired. Please sign in again.");
+      return;
+    }
+
+    const apiBase = import.meta.env.PROD
+      ? window.location.origin
+      : import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+    const apiUrl = new URL(apiBase);
+    apiUrl.protocol = apiUrl.protocol === "https:" ? "wss:" : "ws:";
+    apiUrl.pathname = `/documents/${jobId}/progress`;
+    const ws = new WebSocket(apiUrl.toString(), [`docgen.${token}`]);
+    wsRef.current = ws;
+
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data) as ProgressEvent;
+        setProgress(data);
+        if (data.status === "completed" || data.status === "failed") {
+          ws.close();
+        }
+      } catch {
+        // ignore parse errors
+      }
+    };
+
+    ws.onerror = () => {
+      setError("WebSocket connection error");
+    };
+
+    ws.onclose = () => {
+      wsRef.current = null;
+    };
+
+    return () => {
+      ws.close();
+    };
+  }, [jobId]);
+
+  const handleGenerate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDeviceDocument) {
+      setError("This device has no uploaded document to generate from.");
+      return;
+    }
+    setError(null);
+    setProgress(null);
+    generateMutation.mutate({
+      device_id: deviceId,
+      reference_document_id: useActiveReference ? undefined : referenceId || undefined,
+      device_document_id: selectedDeviceDocument.id,
+    });
+  };
+
+  const handleDownload = async () => {
+    if (!jobId) return;
+    try {
+      const blob = await documentsApi.download(jobId);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `document-${jobId}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Download failed");
+    }
+  };
+
+  const reset = () => {
+    setJobId(null);
+    setProgress(null);
+    setError(null);
+    if (wsRef.current) {
+      wsRef.current.close();
+      wsRef.current = null;
+    }
+  };
+
+  const activeReferences = references.filter((r) => r.is_active);
+  const hasActiveReference = activeReferences.length > 0;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Generate</h1>
+        <p className="mt-1 text-sm text-gray-500">
+          Generate a document for a selected device using a reference template.
+        </p>
+      </div>
+
+      {!jobId && (
+        <form onSubmit={handleGenerate} className="space-y-4">
+          <div className="rounded-lg border border-gray-200 bg-white p-6">
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700">
+                  Device <span className="text-red-500">*</span>
+                </label>
+                <select
+                  required
+                  value={deviceId}
+                  onChange={(e) => setDeviceId(e.target.value)}
+                  disabled={devicesLoading}
+                  className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none disabled:opacity-50"
+                >
+                  <option value="">Select a device</option>
+                  {devices.map((device) => (
+                    <option key={device.id} value={device.id}>
+                      {device.name} ({device.model || "No model"})
+                    </option>
+                  ))}
+                </select>
+                {devicesLoading && <p className="mt-1 text-xs text-gray-500">Loading devices...</p>}
+                {!devicesLoading && devices.length === 0 && (
+                  <p className="mt-1 text-xs text-red-600">No devices available.</p>
+                )}
+                {deviceId && selectedDeviceDocument && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Generating from: <span className="font-medium">{selectedDeviceDocument.filename}</span>
+                  </p>
+                )}
+                {deviceId && !selectedDeviceDocument && (
+                  <p className="mt-1 text-xs text-red-600">
+                    This device has no uploaded document to generate from.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700">
+                  Reference Document
+                </label>
+                <div className="mt-1 space-y-2">
+                  <label className="flex items-center gap-2 text-sm text-gray-600">
+                    <input
+                      type="radio"
+                      name="referenceMode"
+                      checked={useActiveReference}
+                      onChange={() => setUseActiveReference(true)}
+                    />
+                    Use active reference document
+                  </label>
+                  {!hasActiveReference && (
+                    <p className="text-xs text-red-600 ml-5">
+                      No active reference document found. Please select one below or upload a
+                      reference first.
+                    </p>
+                  )}
+                  <label className="flex items-center gap-2 text-sm text-gray-600">
+                    <input
+                      type="radio"
+                      name="referenceMode"
+                      checked={!useActiveReference}
+                      onChange={() => setUseActiveReference(false)}
+                    />
+                    Select a specific reference
+                  </label>
+                  <select
+                    value={referenceId}
+                    onChange={(e) => setReferenceId(e.target.value)}
+                    disabled={useActiveReference || referencesLoading}
+                    className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none disabled:opacity-50"
+                  >
+                    <option value="">Select a reference document</option>
+                    {references.map((ref) => (
+                      <option key={ref.id} value={ref.id}>
+                        {ref.filename} (v{ref.version})
+                      </option>
+                    ))}
+                  </select>
+                  {referencesLoading && (
+                    <p className="text-xs text-gray-500">Loading references...</p>
+                  )}
+                  {!referencesLoading && references.length === 0 && (
+                    <p className="text-xs text-red-600">No reference documents available.</p>
+                  )}
+                </div>
+              </div>
+
+              {error && (
+                <div className="rounded-md bg-red-50 p-4 text-sm text-red-800">{error}</div>
+              )}
+
+              <button
+                type="submit"
+                disabled={
+                  generateMutation.isPending ||
+                  !deviceId ||
+                  !selectedDeviceDocument ||
+                  (!useActiveReference && !referenceId)
+                }
+                className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                {generateMutation.isPending ? "Starting..." : "Generate Document"}
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {jobId && (
+        <div className="space-y-4">
+          <div className="rounded-lg border border-gray-200 bg-white p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">Generation Job</h3>
+                <p className="mt-1 text-sm text-gray-500">
+                  Job ID: <span className="font-mono text-xs">{jobId}</span>
+                </p>
+              </div>
+              <button
+                onClick={reset}
+                className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                New Generation
+              </button>
+            </div>
+
+            {progress && (
+              <div className="mt-4 space-y-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600">Status</span>
+                  <span
+                    className={classNames(
+                      "inline-flex rounded-full px-2 py-1 text-xs font-medium",
+                      progress.status === "completed"
+                        ? "bg-green-50 text-green-700"
+                        : progress.status === "failed"
+                          ? "bg-red-50 text-red-700"
+                          : "bg-yellow-50 text-yellow-700",
+                    )}
+                  >
+                    {progress.status}
+                  </span>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">Progress</span>
+                    <span className="text-gray-900">{progress.progress_pct}%</span>
+                  </div>
+                  <div className="mt-1 h-2 w-full rounded-full bg-gray-200">
+                    <div
+                      className="h-2 rounded-full bg-blue-600 transition-all duration-500"
+                      style={{ width: `${progress.progress_pct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {progress.current_section && (
+                  <div className="text-sm">
+                    <span className="text-gray-600">Current Section: </span>
+                    <span className="text-gray-900">{progress.current_section}</span>
+                  </div>
+                )}
+
+                {progress.error_message && (
+                  <div className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+                    {progress.error_message}
+                  </div>
+                )}
+
+                {progress.status === "completed" && (
+                  <button
+                    onClick={handleDownload}
+                    className="mt-4 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                  >
+                    Download Document
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!progress && generateMutation.isPending && (
+              <div className="mt-4 text-sm text-gray-500">Starting generation...</div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function classNames(...classes: (string | boolean | undefined)[]) {
+  return classes.filter(Boolean).join(" ");
+}
+
+=== frontend\src\pages\Dashboard.tsx ===
+import { useQuery } from "@tanstack/react-query";
+import { devicesApi, referencesApi, healthApi } from "@/services/api";
+
+interface HealthResponse {
+  status: string;
+}
+
+export default function Dashboard() {
+  const devicesQuery = useQuery({
+    queryKey: ["devices"],
+    queryFn: () => devicesApi.list({ limit: 1 }),
+  });
+
+  const referencesQuery = useQuery({
+    queryKey: ["references"],
+    queryFn: referencesApi.list,
+  });
+
+  const healthQuery = useQuery({
+    queryKey: ["health"],
+    queryFn: healthApi.check,
+    refetchInterval: 30000,
+  });
+
+  const devices = devicesQuery.data?.total ?? 0;
+  const references = referencesQuery.data ?? [];
+  const activeReference = references.find((r) => r.is_active);
+
+  const health = healthQuery.data as HealthResponse | undefined;
+  const isOnline = health?.status === "ok";
+
+  const Card = ({
+    title,
+    value,
+    subtitle,
+    loading,
+    error,
+  }: {
+    title: string;
+    value: React.ReactNode;
+    subtitle?: string;
+    loading?: boolean;
+    error?: string | null;
+  }) => (
+    <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+      <h3 className="text-sm font-medium text-gray-500">{title}</h3>
+      <div className="mt-2">
+        {loading ? (
+          <div className="h-8 w-24 animate-pulse rounded-md bg-gray-200" />
+        ) : error ? (
+          <p className="text-sm text-red-600">Failed to load</p>
+        ) : (
+          <p className="text-3xl font-semibold text-gray-900">{value}</p>
+        )}
+      </div>
+      {subtitle && !loading && !error && <p className="mt-1 text-sm text-gray-500">{subtitle}</p>}
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+        <p className="mt-1 text-sm text-gray-500">System overview and quick stats.</p>
+      </div>
+
+      {(devicesQuery.error || referencesQuery.error || healthQuery.error) && (
+        <div className="rounded-md bg-red-50 p-4 text-sm text-red-800">
+          Some dashboard data failed to load. Please try again later.
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card
+          title="Total Devices"
+          value={devices}
+          loading={devicesQuery.isLoading}
+          error={devicesQuery.error ? (devicesQuery.error as Error).message : null}
+        />
+        <Card
+          title="Total Reference Documents"
+          value={references.length}
+          loading={referencesQuery.isLoading}
+          error={referencesQuery.error ? (referencesQuery.error as Error).message : null}
+        />
+        <Card
+          title="Active Reference"
+          value={activeReference ? activeReference.filename : "None"}
+          subtitle={
+            activeReference
+              ? `v${activeReference.version} • ${activeReference.template_name}`
+              : "No active reference document"
+          }
+          loading={referencesQuery.isLoading}
+          error={referencesQuery.error ? (referencesQuery.error as Error).message : null}
+        />
+        <Card
+          title="API Health"
+          value={
+            <span
+              className={`inline-flex items-center rounded-full px-2 py-1 text-sm font-medium ${
+                isOnline
+                  ? "bg-green-50 text-green-700"
+                  : healthQuery.isLoading
+                    ? "bg-gray-100 text-gray-500"
+                    : "bg-red-50 text-red-700"
+              }`}
+            >
+              {healthQuery.isLoading ? "Checking..." : isOnline ? "Online" : "Offline"}
+            </span>
+          }
+          subtitle={healthQuery.isLoading ? undefined : health?.status}
+          loading={healthQuery.isLoading}
+          error={healthQuery.error ? (healthQuery.error as Error).message : null}
+        />
+      </div>
+
+      <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+        <h3 className="text-lg font-semibold text-gray-900">Quick Actions</h3>
+        <p className="mt-1 text-sm text-gray-500">
+          Use the sidebar to manage devices, reference documents, generate documents, and view
+          history.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+=== frontend\src\services\api.ts ===
+import { api } from "@/api/axios";
+import type {
+  Device,
+  DeviceCreate,
+  DeviceUpdate,
+  DeviceListResponse,
+  DeviceDocumentSection,
+  DeviceInputType,
+  ReferenceDocument,
+  ReferenceSection,
+  DocumentHistoryItem,
+} from "@/types";
+
+export const devicesApi = {
+  list: (params?: { skip?: number; limit?: number; search?: string }) =>
+    api.get<DeviceListResponse>("/devices", { params }).then((r) => r.data),
+  get: (id: string) => api.get<Device>(`/devices/${id}`).then((r) => r.data),
+  create: (payload: DeviceCreate) => api.post<Device>("/devices", payload).then((r) => r.data),
+  update: (id: string, payload: DeviceUpdate) =>
+    api.patch<Device>(`/devices/${id}`, payload).then((r) => r.data),
+  remove: (id: string) => api.delete(`/devices/${id}`).then((r) => r.data),
+  upload: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api
+      .post<Device>("/devices/documents", form, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })
+      .then((r) => r.data);
+  },
+  attach: (deviceId: string, file: File, inputType: DeviceInputType) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("input_type", inputType);
+    return api
+      .post<Device>(`/devices/${deviceId}/documents`, form, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })
+      .then((r) => r.data);
+  },
+  sections: (documentId: string) =>
+    api
+      .get<DeviceDocumentSection[]>(`/devices/documents/${documentId}/sections`)
+      .then((r) => r.data),
+  // Images are behind the same bearer-token auth as everything else, so a
+  // plain <img src="..."> can't fetch them - the caller pulls the bytes as
+  // a blob (auth header attached automatically by the axios interceptor)
+  // and turns that into an object URL to hand to <img>.
+  image: (documentId: string, relId: string) =>
+    api
+      .get(`/devices/documents/${documentId}/images/${relId}`, { responseType: "blob" })
+      .then((r) => r.data as Blob),
+};
+
+export const referencesApi = {
+  list: () => api.get<ReferenceDocument[]>("/rag/reference").then((r) => r.data),
+  upload: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api
+      .post<ReferenceDocument>("/rag/reference", form, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })
+      .then((r) => r.data);
+  },
+  activate: (id: string) =>
+    api.post<ReferenceDocument>(`/rag/reference/${id}/activate`).then((r) => r.data),
+  remove: (id: string) => api.delete(`/rag/reference/${id}`).then((r) => r.data),
+  sections: (id: string) =>
+    api.get<ReferenceSection[]>(`/rag/reference/${id}/sections`).then((r) => r.data),
+};
+
+export const documentsApi = {
+  generate: (payload: {
+    device_id: string;
+    reference_document_id?: string;
+    device_document_id: string;
+  }) =>
+    api
+      .post<{ job_id: string; status: string }>("/documents/generate", payload)
+      .then((r) => r.data),
+  status: (jobId: string) => api.get(`/documents/${jobId}`).then((r) => r.data),
+  download: (jobId: string) =>
+    api.get(`/documents/${jobId}/download`, { responseType: "blob" }).then((r) => r.data),
+  history: (deviceId: string) =>
+    api.get<DocumentHistoryItem[]>(`/documents/history/${deviceId}`).then((r) => r.data),
+};
+
+export const healthApi = {
+  check: () => api.get("/health").then((r) => r.data),
+};
+
+export interface PublicSettings {
+  llm_provider: string;
+  embed_model: string;
+  embed_dimension: number;
+  max_reference_upload_bytes: number;
+  access_token_expire_minutes: number;
+  refresh_token_expire_days: number;
+}
+
+export const settingsApi = {
+  get: () => api.get<PublicSettings>("/settings").then((r) => r.data),
+};
+
+=== frontend\src\types\index.ts ===
+export interface DeviceSpec {
+  category: string;
+  spec_key: string;
+  spec_value: string;
+  spec_unit?: string;
+}
+
+export interface DeviceAlarm {
+  priority?: string;
+  condition: string;
+  text_shown?: string;
+  indicator_light?: string;
+  indicator_sound: boolean;
+  required_action?: string;
+  alarm_order?: number;
+}
+
+export interface SerialCommand {
+  direction?: string;
+  command_name: string;
+  description?: string;
+  laser_a_mapping?: string;
+  laser_b_mapping?: string;
+  command_order?: number;
+}
+
+export type DeviceInputType =
+  | "concept"
+  | "gui_input"
+  | "driver_input"
+  | "hardware_design"
+  | "other";
+
+export interface DeviceDocument {
+  id: string;
+  device_id: string;
+  filename: string;
+  file_size: number;
+  content_type?: string;
+  input_type?: DeviceInputType | null;
+  processing_status?: "parsed" | "skipped" | "failed" | null;
+  processing_note?: string | null;
+  created_at?: string;
+}
+
+export interface Device {
+  id: string;
+  name: string;
+  model?: string;
+  document_code?: string;
+  safety_class: string;
+  driver_version?: string;
+  gui_version?: string;
+  created_at?: string;
+  specs: DeviceSpec[];
+  alarms: DeviceAlarm[];
+  commands: SerialCommand[];
+  documents: DeviceDocument[];
+}
+
+export interface DeviceCreate {
+  name: string;
+  model?: string;
+  document_code?: string;
+  safety_class?: string;
+  driver_version?: string;
+  gui_version?: string;
+  specs: DeviceSpec[];
+  alarms: DeviceAlarm[];
+  commands: SerialCommand[];
+}
+
+export interface DeviceUpdate {
+  name?: string;
+  model?: string;
+  document_code?: string;
+  safety_class?: string;
+  driver_version?: string;
+  gui_version?: string;
+  specs?: DeviceSpec[];
+  alarms?: DeviceAlarm[];
+  commands?: SerialCommand[];
+}
+
+export interface ReferenceDocument {
+  id: string;
+  filename: string;
+  template_name: string;
+  section_count: number;
+  version: number;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export interface DeviceDocumentFigure {
+  rel_id: string;
+  alt_text: string | null;
+  image_url: string | null;
+}
+
+export interface DeviceDocumentSection {
+  section_name: string;
+  section_type: string;
+  heading_level: number;
+  parent_section: string | null;
+  section_order: number | null;
+  content_preview: string;
+  figures: DeviceDocumentFigure[];
+}
+
+export interface ReferenceSection {
+  section_name: string;
+  section_type: string;
+  heading_level: number;
+  parent_section: string | null;
+  section_order: number;
+  content_preview: string;
+}
+
+export interface GeneratedDocument {
+  id: string;
+  device_id: string;
+  reference_doc_id?: string;
+  status: string;
+  progress_pct: number;
+  current_section?: string;
+  result_sections?: Record<string, string>;
+  file_path?: string;
+  generation_log?: string;
+  error_message?: string;
+  created_at?: string;
+  completed_at?: string;
+  version: number;
+}
+
+export interface DocumentHistoryItem {
+  job_id: string;
+  version: number;
+  status: string;
+  created_at?: string;
+  completed_at?: string;
+}
+
+export interface DeviceListResponse {
+  items: Device[];
+  total: number;
+  skip: number;
+  limit: number;
+}
+
+=== frontend\src\api\axios.ts ===
+import axios from "axios";
+
+export const api = axios.create({
+  baseURL: import.meta.env.PROD ? "" : "http://localhost:8000",
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("access_token");
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem("access_token");
+      localStorage.removeItem("refresh_token");
+    }
+    return Promise.reject(error);
+  }
+);
+
+=== frontend\nginx.conf ===
+server {
+    listen 80;
+    server_name localhost;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Upload size cap; keep in sync with backend max_device_document_upload_bytes
+    client_max_body_size 55m;
+
+    location / {
+        try_files $uri $uri/ @backend;
+    }
+
+    location @backend {
+        proxy_pass http://backend:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Document upload now runs section parsing + chunk embedding
+        # (bge-base-en-v1.5, CPU) + ontology extraction (1-2 LLM calls per
+        # chunk) inline, well past nginx's 60s default for larger
+        # reference/device documents - the request would otherwise 504 to
+        # the client while the backend keeps processing to completion
+        # regardless, leaving an orphaned-looking row that only shows up
+        # after the fact. Raised from 300s to 600s once ontology extraction
+        # (the slowest, LLM-bound step) moved inline - re-check against
+        # real device documents and raise further if large ones still 504.
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
+
+        # WebSocket support
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript;
+}
+
+=== backend endpoints (openapi paths) ===
+GET /health
+GET /health/ready
+GET,POST /rag/reference
+GET /rag/reference/{reference_id}/sections
+GET /rag/reference/sections/{section_id}/matches
+GET /rag/reference/{reference_id}/plan
+GET /rag/reference/active
+POST /rag/reference/{reference_id}/activate
+DELETE /rag/reference/{reference_id}
+POST,GET /devices
+POST /devices/documents
+POST /devices/{device_id}/documents
+GET /devices/documents/{document_id}/sections
+POST,GET /devices/documents/{document_id}/chunks
+POST /devices/documents/{document_id}/ontology
+GET /devices/documents/{document_id}/images/{rel_id}
+GET /devices/{device_id}/ontology/consistency
+GET,PATCH,DELETE /devices/{device_id}
+GET,PUT /settings
+POST /documents/generate
+GET /documents/{job_id}
+GET /documents/{job_id}/download
+GET /documents/history/{device_id}
+POST /auth/login
+POST /auth/refresh
+POST /auth/register
+GET /auth/me

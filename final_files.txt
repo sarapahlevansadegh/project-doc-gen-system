@@ -1,0 +1,799 @@
+﻿=== scripts\generate_srs.py ===
+"""Generate an SRS draft (JSON) for one device from its typed input files.
+
+From the repo root, with DATABASE_URL set:
+
+    uv run --no-sync python scripts/generate_srs.py \
+        --device-id <uuid> \
+        --decisions backend/tests/fixtures/vl8_decisions.json \
+        --out vl8_srs_draft.json
+
+LLM choice (values come from the shell or from the repo's .env):
+  * default: the project's LLMClient (DOCGEN_LLM_PROVIDER, DOCGEN_*_MODEL, keys in .env)
+  * IteraCompute: LLM_PROVIDER=iteracompute with ITERACOMPUTE_API_KEY and ITERACOMPUTE_MODEL
+    (optional DOCGEN_ITERACOMPUTE_BASE_URL)
+  * any other OpenAI-compatible endpoint (most free LLM APIs): set
+      DOCGEN_SRS_BASE_URL, DOCGEN_SRS_API_KEY, DOCGEN_SRS_MODEL
+    and optionally DOCGEN_SRS_MIN_INTERVAL (seconds between calls) and
+    DOCGEN_SRS_TIMEOUT (seconds to wait for one answer, default 180).
+Other knobs: DOCGEN_SRS_MAX_TOKENS (output per section), DOCGEN_SRS_MAX_CHARS
+(input per section).
+
+Read-only on the database. The device must already have its input files
+uploaded with a type (concept, gui_input, ...) and chunked.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+import uuid
+from pathlib import Path
+
+BACKEND = Path(__file__).resolve().parent.parent / "backend"
+sys.path.insert(0, str(BACKEND))
+
+from dotenv import load_dotenv  # noqa: E402
+
+# Make DOCGEN_* values from the repo's .env visible to os.environ (settings.py reads
+# .env only for its own fields). Variables already set in the shell are kept.
+load_dotenv(BACKEND.parent / ".env", override=False)
+
+import models  # noqa: E402,F401  (registers every mapper)
+from core.database import AsyncSessionLocal  # noqa: E402
+from services.openai_compatible_llm import (  # noqa: E402
+    OpenAICompatibleLLM,
+    endpoint_from_env,
+)
+from services.srs_generator import (  # noqa: E402
+    generate_srs_from_chunks,
+    load_decisions_file,
+    summarize,
+)
+from services.srs_inputs import load_input_chunks  # noqa: E402
+
+
+def build_llm():
+    try:
+        endpoint = endpoint_from_env()
+    except ValueError as exc:
+        raise SystemExit(str(exc))
+    if endpoint is None:
+        from agent.llm import LLMClient
+
+        return LLMClient()
+    return OpenAICompatibleLLM(
+        **endpoint,
+        min_interval=float(os.environ.get("DOCGEN_SRS_MIN_INTERVAL", "0")),
+        timeout=float(os.environ.get("DOCGEN_SRS_TIMEOUT", "180")),
+    )
+
+
+async def main(device_id: uuid.UUID, decisions_path: Path | None, out: Path,
+               include_optional: bool) -> int:
+    async with AsyncSessionLocal() as db:
+        chunks = await load_input_chunks(db, device_id)
+    if not chunks:
+        print(f"No typed input chunks for device {device_id}. Check the UUID, the input "
+              "types and that chunks were generated.")
+        return 1
+
+    by_type: dict[str, int] = {}
+    for c in chunks:
+        by_type[c.input_type] = by_type.get(c.input_type, 0) + 1
+    print("Input chunks by type:", by_type)
+
+    decisions = load_decisions_file(decisions_path) if decisions_path else {}
+    llm = build_llm()
+    print(f"LLM: {llm.provider} / {llm.model}; decisions: {len(decisions)}")
+
+    drafts = generate_srs_from_chunks(chunks, llm, decisions, include_optional)
+    out.write_text(
+        json.dumps([d.model_dump(mode="json") for d in drafts], ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    print("Summary:", json.dumps(summarize(drafts), indent=2))
+    print(f"Draft written to {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--device-id", required=True, type=uuid.UUID)
+    parser.add_argument("--decisions", type=Path, default=None)
+    parser.add_argument("--out", type=Path, default=Path("srs_draft.json"))
+    parser.add_argument("--include-optional", action="store_true")
+    args = parser.parse_args()
+    sys.exit(asyncio.run(main(args.device_id, args.decisions, args.out, args.include_optional)))
+
+=== backend\api\routes\__init__.py ===
+from fastapi import APIRouter
+
+api_router = APIRouter()
+
+from api.routes.auth import auth_router  # noqa: E402
+from api.routes.devices import devices_router  # noqa: E402
+from api.routes.documents import documents_router  # noqa: E402
+from api.routes.health import health_router  # noqa: E402
+from api.routes.rag import rag_router  # noqa: E402
+from api.routes.settings import settings_router  # noqa: E402
+from api.routes.ws import ws_router  # noqa: E402
+
+api_router.include_router(health_router)
+api_router.include_router(rag_router)
+api_router.include_router(devices_router)
+api_router.include_router(settings_router)
+api_router.include_router(documents_router)
+api_router.include_router(ws_router)
+# `/auth/*` is the documented API. Keep the original unprefixed paths out of
+# the schema for one release so existing frontend deployments can migrate.
+api_router.include_router(auth_router, prefix="/auth")
+api_router.include_router(auth_router, include_in_schema=False)
+
+=== backend\api\deps.py ===
+"""FastAPI dependencies."""
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+
+from core.database import AsyncSessionLocal
+from core.security import decode_token
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from models.user import User
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+async def get_db() -> AsyncIterator[AsyncSession]:
+    async with AsyncSessionLocal() as session:
+        try:
+            yield session
+        finally:
+            await session.close()
+
+
+bearer_scheme = HTTPBearer()
+optional_bearer_scheme = HTTPBearer(auto_error=False)
+
+
+async def _user_from_token(db: AsyncSession, token: str) -> User:
+    try:
+        payload = decode_token(token)
+        user_id = payload.get("sub")
+        if user_id is None or payload.get("type") != "access":
+            raise HTTPException(status_code=401, detail="Invalid token")
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if user is None:
+        raise HTTPException(status_code=401, detail="User not found")
+    return user
+
+
+async def get_current_user(
+    db: AsyncSession = Depends(get_db),
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+) -> User:
+    return await _user_from_token(db, credentials.credentials)
+
+
+async def get_optional_current_active_user(
+    db: AsyncSession = Depends(get_db),
+    credentials: HTTPAuthorizationCredentials | None = Depends(optional_bearer_scheme),
+) -> User | None:
+    if credentials is None:
+        return None
+    user = await _user_from_token(db, credentials.credentials)
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Inactive user")
+    return user
+
+
+async def get_current_active_user(current_user: User = Depends(get_current_user)) -> User:
+    if not current_user.is_active:
+        raise HTTPException(status_code=403, detail="Inactive user")
+    return current_user
+
+
+def require_role(*allowed_roles: str):
+    async def _check(current_user: User = Depends(get_current_active_user)) -> User:
+        if current_user.role not in allowed_roles:
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        return current_user
+    return _check
+
+=== backend\core\database.py ===
+from __future__ import annotations
+
+import asyncio
+
+from config import settings
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+_engine = None
+_sessionmaker = None
+_engine_loop: asyncio.AbstractEventLoop | None = None
+
+
+def _build_engine():
+    """Lazily build the async engine, rebuilding it if the running event
+    loop has changed since it was last built.
+
+    SQLAlchemy's async connection pool lazily creates an internal
+    asyncio.Queue the first time it's used, bound to whatever loop is
+    running at that moment. Calling engine.dispose() closes the pooled
+    connections but does NOT reset that loop binding - reusing the same
+    engine object across genuinely different loops (pytest-asyncio's
+    session loop vs. a test's own asyncio.new_event_loop(), vs.
+    TestClient's own portal loop - this project's test suite legitimately
+    uses all three) then raises opaque "Task ... pending" /
+    "attached to a different loop" RuntimeErrors no matter how carefully
+    dispose() is called beforehand. Detecting the mismatch here and
+    transparently dropping/rebuilding fixes it regardless of call order;
+    the old engine's connections are simply abandoned (best effort - there
+    is no loop left that could safely await closing them) rather than
+    disposed, which is a non-issue in tests/dev and is the standard
+    trade-off for engines that must be usable from more than one loop over
+    a process's lifetime.
+    """
+    global _engine, _sessionmaker, _engine_loop
+    try:
+        current_loop: asyncio.AbstractEventLoop | None = asyncio.get_running_loop()
+    except RuntimeError:
+        current_loop = None
+
+    if _engine is not None and current_loop is not None and _engine_loop is not current_loop:
+        _engine = None
+        _sessionmaker = None
+
+    if _engine is None:
+        _engine = create_async_engine(
+            settings.database_url,
+            echo=False,
+        )
+        _sessionmaker = async_sessionmaker(
+            _engine,
+            class_=AsyncSession,
+            expire_on_commit=False,
+        )
+        _engine_loop = current_loop
+    return _engine
+
+
+def AsyncSessionLocal():
+    """Return a new async session. Builds the engine lazily on first call."""
+    _build_engine()
+    return _sessionmaker()
+
+
+def get_engine():
+    """Return the lazily-built async engine."""
+    return _build_engine()
+
+=== backend\db\migrations\versions\0012_generation_job_device_document.py ===
+"""Add device_document_id and file hashes to generated_documents (explicit input binding).
+
+Revision ID: 0012_generation_job_device_document
+Revises: 0011_ontology_entities
+Create Date: 2026-09-19
+
+Generation previously resolved the device's "most recently uploaded"
+DeviceDocument implicitly (services/document_generator.py's
+generate_document_for_job). This column pins each job to the exact
+DeviceDocument it was generated from; the hash columns record the file
+content actually read at generation time, so a later re-upload under the
+same device_document_id can't silently make an already-completed job's
+provenance ambiguous. Nullable at the DB level because it's enforced as
+required at the API layer instead (existing rows before this migration
+have no value) - see backend/api/routes/documents.py's GenerateRequest.
+"""
+from typing import Sequence, Union
+
+import sqlalchemy as sa
+from alembic import op
+from sqlalchemy.dialects import postgresql
+
+# revision identifiers, used by Alembic.
+revision: str = "0012_generation_job_device_document"
+down_revision: Union[str, None] = "0011_ontology_entities"
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
+
+
+def upgrade() -> None:
+    op.add_column(
+        "generated_documents",
+        sa.Column("device_document_id", postgresql.UUID(as_uuid=True), nullable=True),
+    )
+    op.create_foreign_key(
+        "generated_documents_device_document_id_fkey",
+        "generated_documents",
+        "device_documents",
+        ["device_document_id"],
+        ["id"],
+        ondelete="SET NULL",
+    )
+    op.add_column(
+        "generated_documents",
+        sa.Column("device_document_hash", sa.String(length=64), nullable=True),
+    )
+    op.add_column(
+        "generated_documents",
+        sa.Column("reference_doc_hash", sa.String(length=64), nullable=True),
+    )
+
+
+def downgrade() -> None:
+    op.drop_column("generated_documents", "reference_doc_hash")
+    op.drop_column("generated_documents", "device_document_hash")
+    op.drop_constraint(
+        "generated_documents_device_document_id_fkey",
+        "generated_documents",
+        type_="foreignkey",
+    )
+    op.drop_column("generated_documents", "device_document_id")
+
+=== backend\db\migrations\versions\0013_device_document_input_type.py ===
+"""Add input_type and processing status to device_documents (multi-file device inputs).
+
+Revision ID: 0013_device_document_input_type
+Revises: 0012_generation_job_device_document
+Create Date: 2026-10-17
+
+A device can now carry several input files (concept, GUI input, driver
+input, hardware design, other), each tagged with a type chosen by the
+engineer. ``processing_status`` records what happened to the structural
+parse of each file (parsed / skipped / failed) so the UI can show it.
+All columns are nullable: rows uploaded before this migration have no type
+or status.
+"""
+from typing import Sequence, Union
+
+import sqlalchemy as sa
+from alembic import op
+
+# revision identifiers, used by Alembic.
+revision: str = "0013_device_document_input_type"
+down_revision: Union[str, None] = "0012_generation_job_device_document"
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
+
+
+def upgrade() -> None:
+    op.add_column(
+        "device_documents",
+        sa.Column("input_type", sa.String(length=30), nullable=True),
+    )
+    op.add_column(
+        "device_documents",
+        sa.Column("processing_status", sa.String(length=30), nullable=True),
+    )
+    op.add_column(
+        "device_documents",
+        sa.Column("processing_note", sa.String(length=255), nullable=True),
+    )
+
+
+def downgrade() -> None:
+    op.drop_column("device_documents", "processing_note")
+    op.drop_column("device_documents", "processing_status")
+    op.drop_column("device_documents", "input_type")
+
+=== backend\tests\conftest.py ===
+"""Shared test fixtures for backend/tests.
+
+`db_session` gives each test its own SQLAlchemy async session bound to a
+connection-level transaction with a SAVEPOINT
+(`join_transaction_mode="create_savepoint"`), rolled back after the test -
+so nothing a test commits (users, devices, etc.) is ever visible to a
+later test, or to a later `pytest` invocation. This is what
+test_register_creates_user (and friends) need to reliably be treated as
+the *actual* first user in the DB, which is what triggers the
+"first user becomes admin, no auth required" bootstrap in
+api/routes/auth.py's register() - without it, any admin user left behind
+by an earlier test run changes that path for every test after it.
+
+`client` is an httpx.AsyncClient wired directly to the FastAPI app via
+ASGITransport and app.dependency_overrides[get_db], sharing the *same*
+event loop pytest-asyncio already manages for the test (asyncio_mode is
+"auto" - see pyproject.toml). This is deliberately not Starlette's
+synchronous TestClient: TestClient runs the app in its own background
+thread with its own event loop, and handing it a pre-built AsyncSession
+created under pytest-asyncio's loop is exactly what produced the
+"attached to a different loop" RuntimeErrors seen in
+test_chunk_service.py and test_auth.py::test_inactive_user_cannot_login.
+Every request a test makes (register, login, create device, etc.) runs
+inside that test's own transaction and is rolled back with it.
+
+`_SerializedSession` exists because of a second, distinct bug found while
+debugging test_register_duplicate_email_returns_409: api/deps.py's
+register() has two sibling dependencies that both resolve `get_db`
+(directly, and nested inside get_optional_current_active_user).
+FastAPI/Starlette resolves sibling dependencies concurrently via
+anyio.create_task_group, and its dependency cache doesn't atomically
+guard against both branches entering get_db() before either result is
+cached. In production this is harmless - every get_db() call builds an
+independent AsyncSessionLocal()/connection from the pool. Here, where
+every call to the override must yield the *same* shared db_session so
+SAVEPOINT rollback isolation works, that harmless double-call becomes two
+concurrent operations on one asyncpg connection -> "InterfaceError:
+cannot perform operation: another operation is in progress", which then
+poisons that connection for every subsequent test in the run (each
+failure traceback shows the identical connection object id). The lock is
+held only for the duration of each individual call, never across the
+generator's whole yield - holding it across the whole yield deadlocks,
+since the outer dependency stays open for the entire request while the
+nested one needs the same lock to resolve first.
+
+One-time cleanup note: this fixture only guarantees isolation for tests
+that use it. Rows committed by earlier ad-hoc test runs (before this
+conftest existed) are still sitting in the real database and will still
+affect the "first user" bootstrap check until they're cleared out once,
+e.g. `TRUNCATE users CASCADE;`.
+"""
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+
+import pytest
+import pytest_asyncio
+from api.deps import get_db
+from core.database import get_engine
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+class _SerializedSession:
+    """Duck-typed AsyncSession wrapper: serializes calls that touch the
+    DBAPI connection, passes everything else straight through. See
+    module docstring for why this is needed."""
+
+    def __init__(self, session: AsyncSession, lock: asyncio.Lock) -> None:
+        self._session = session
+        self._lock = lock
+
+    async def execute(self, *args, **kwargs):
+        async with self._lock:
+            return await self._session.execute(*args, **kwargs)
+
+    async def scalar(self, *args, **kwargs):
+        async with self._lock:
+            return await self._session.scalar(*args, **kwargs)
+
+    async def scalars(self, *args, **kwargs):
+        async with self._lock:
+            return await self._session.scalars(*args, **kwargs)
+
+    async def commit(self):
+        async with self._lock:
+            return await self._session.commit()
+
+    async def rollback(self):
+        async with self._lock:
+            return await self._session.rollback()
+
+    async def flush(self, *args, **kwargs):
+        async with self._lock:
+            return await self._session.flush(*args, **kwargs)
+
+    async def refresh(self, *args, **kwargs):
+        async with self._lock:
+            return await self._session.refresh(*args, **kwargs)
+
+    async def close(self):
+        # db_session fixture owns the real lifecycle; don't close here.
+        return None
+
+    def add(self, *args, **kwargs):
+        return self._session.add(*args, **kwargs)
+
+    def __getattr__(self, name):
+        return getattr(self._session, name)
+
+
+@pytest_asyncio.fixture
+async def db_session() -> AsyncIterator[AsyncSession]:
+    engine = get_engine()
+    try:
+        connection = await engine.connect()
+    except (OperationalError, OSError) as exc:
+        pytest.skip(f"Postgres unavailable: {exc}")
+
+    transaction = await connection.begin()
+    session = AsyncSession(
+        bind=connection,
+        join_transaction_mode="create_savepoint",
+        expire_on_commit=False,
+    )
+
+    try:
+        yield session
+    finally:
+        await session.close()
+        try:
+            await transaction.rollback()
+        except Exception:
+            pass
+        try:
+            await connection.close()
+        except Exception:
+            await connection.invalidate()
+
+
+def dispose_engine_sync() -> None:
+    """Dispose the shared engine's connection pool on a fresh throwaway loop.
+
+    Every old-style test below opens `TestClient(app)`, whose ASGI lifespan
+    runs on its own anyio-portal loop/thread; any pooled asyncpg connections
+    it creates via the shared `get_engine()`/`AsyncSessionLocal` singleton
+    are bound to that portal loop. When the `with TestClient(...)` block
+    exits, the portal thread and its loop are torn down, but those pooled
+    connections are NOT closed - they sit in the pool now bound to a dead
+    loop. The *next* test to draw a connection from that pool (whether a
+    pytest-asyncio session-loop test via the `client`/`db_session` fixtures,
+    or another dedicated-loop test) then fails with an opaque
+    "attached to a different loop" style RuntimeError, or worse, silently
+    corrupted auth state (e.g. a 403 where 409 was expected). Calling this
+    right after every TestClient block - mirroring the same
+    gate-then-dispose call already done *before* each block opens - closes
+    the pool out from under those dead connections so the next test starts
+    clean regardless of which loop style it uses.
+    """
+    loop = asyncio.new_event_loop()
+    try:
+        loop.run_until_complete(get_engine().dispose())
+    except Exception:
+        pass
+    finally:
+        loop.close()
+
+
+def seed_admin_user(loop: asyncio.AbstractEventLoop) -> tuple[str, str]:
+    """Insert a fresh admin user directly into the real dev DB and return
+    (email, password) for a subsequent /auth/login call.
+
+    For the older sync-TestClient tests (test_devices.py, test_journey.py,
+    test_agent.py's DB-gated helpers) that talk to the real database instead
+    of the isolated `db_session`/`client` SAVEPOINT fixtures above, relying
+    on register()'s "first user becomes admin" bootstrap is unreliable: once
+    any earlier test run has left a user row behind, a later "first"
+    registration in the same run is no longer actually first and gets a 403
+    instead of admin. Inserting the admin directly sidesteps that ordering
+    dependency entirely.
+
+    Callers run this on their own dedicated event loop *before* opening a
+    TestClient, mirroring the existing Postgres-gating pattern in
+    test_devices.py's `_client_and_loop` (dedicated loop -> dispose engine ->
+    let TestClient's own loop rebind it).
+
+    IMPORTANT: this row is a real, committed row in the real DB - unlike the
+    SAVEPOINT-isolated `client`/`db_session` fixtures, nothing rolls it back
+    automatically. Callers MUST pass the returned email to
+    `cleanup_seeded_user` in a `finally` block, or every test run leaves
+    another permanent admin user behind, which is exactly what breaks
+    test_auth.py's "first user in an empty DB becomes admin" assertions on
+    the next run.
+    """
+    import uuid
+
+    from core.security import hash_password
+    from models.user import User
+
+    email = f"test-{uuid.uuid4().hex[:12]}@example.com"
+    password = "TestPassword123!"
+
+    async def _seed() -> None:
+        from core.database import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as db:
+            db.add(
+                User(
+                    id=uuid.uuid4(),
+                    email=email,
+                    hashed_password=hash_password(password),
+                    full_name="Test Admin",
+                    role="admin",
+                    is_active=True,
+                )
+            )
+            await db.commit()
+
+    loop.run_until_complete(_seed())
+    return email, password
+
+
+def cleanup_seeded_user(email: str) -> None:
+    """Delete a user row previously created by `seed_admin_user`.
+
+    Runs on its own fresh throwaway loop (same reasoning as
+    `dispose_engine_sync`), so it's safe to call from a `finally` block
+    after a dedicated-loop test's own loop has already been closed.
+    """
+
+    async def _cleanup() -> None:
+        from core.database import AsyncSessionLocal
+        from models.user import User
+        from sqlalchemy import delete
+
+        async with AsyncSessionLocal() as db:
+            await db.execute(delete(User).where(User.email == email))
+            await db.commit()
+
+    loop = asyncio.new_event_loop()
+    try:
+        loop.run_until_complete(_cleanup())
+    except Exception:
+        pass
+    finally:
+        loop.close()
+
+
+def login_headers_sync(client, email: str, password: str) -> dict[str, str]:
+    """Log in via a sync TestClient and return an Authorization header dict."""
+    resp = client.post("/auth/login", json={"email": email, "password": password})
+    assert resp.status_code == 200, resp.text
+    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
+
+
+async def login_headers_async(client, email: str, password: str) -> dict[str, str]:
+    """Log in via an async httpx client and return an Authorization header dict."""
+    resp = await client.post("/auth/login", json={"email": email, "password": password})
+    assert resp.status_code == 200, resp.text
+    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
+
+
+@pytest_asyncio.fixture
+async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    from app import app
+
+    lock = asyncio.Lock()
+
+    async def _override_get_db() -> AsyncIterator[AsyncSession]:
+        yield _SerializedSession(db_session, lock)  # type: ignore[misc]
+
+    app.dependency_overrides[get_db] = _override_get_db
+    transport = ASGITransport(app=app)
+    try:
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            yield ac
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+=== backend\tests\test_srs_generator.py ===
+import json
+
+import pytest
+from schemas.srs import StatementLabel
+from services.srs_generator import (
+    InputChunk,
+    build_prompt,
+    generate_section,
+    generate_srs_from_chunks,
+    load_decisions_file,
+    parse_statements,
+    summarize,
+)
+from services.srs_recipes import SRS_RECIPES
+
+RECIPE = {r.id: r for r in SRS_RECIPES}
+
+
+class FakeLLM:
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.prompts = []
+
+    def generate(self, prompt, max_tokens=0, temperature=0.0):
+        self.prompts.append(prompt)
+        return self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+
+
+CHUNKS = [
+    InputChunk(7, "gui_input", "Home Page", "Duty Cycle: adjustable from 5% to 100% in 5% steps."),
+    InputChunk(8, "driver_input", "Table 1", "Frequency (Hz) Range: 1-1K"),
+    InputChunk(9, "concept", None, "Laser Class: IV Class"),
+]
+
+
+def _json(*items):
+    return json.dumps(list(items))
+
+
+def test_parse_handles_fences_object_and_unknown_label():
+    raw = '```json\n{"statements": [{"text": "A", "label": "weird", "chunk_ids": ["3"]}]}\n```'
+    [s] = parse_statements(raw)
+    assert s.label is StatementLabel.PROPOSAL and s.needs_review and s.chunk_ids == [3]
+
+
+def test_parse_rejects_non_json():
+    with pytest.raises(ValueError):
+        parse_statements("not json")
+
+
+def test_prompt_contains_chunks_and_decisions():
+    p = build_prompt(RECIPE["3B"], CHUNKS[:1], {"duty_cycle_range": "5 to 100 percent"})
+    assert "[C7] (gui_input / Home Page)" in p and "duty_cycle_range: 5 to 100 percent" in p
+
+
+def test_fixed_text_section_does_not_call_the_model():
+    llm = FakeLLM("[]")
+    d = generate_section(RECIPE["14"], CHUNKS, {}, llm)
+    assert d.statements[0].text == "No specific requirement is needed." and not llm.prompts
+
+
+def test_section_without_matching_input_needs_input():
+    d = generate_section(RECIPE["3A"], [CHUNKS[0]], {}, FakeLLM("[]"))   # no driver input
+    assert d.status == "needs_input" and d.statements[0].needs_review
+
+
+def test_supported_and_unsupported_statements():
+    reply = _json(
+        {"text": "Duty cycle shall be 5% to 100%.", "label": "input", "chunk_ids": [7]},
+        {"text": "Duty cycle shall be 10% to 90%.", "label": "input", "chunk_ids": [7]},
+    )
+    d = generate_section(RECIPE["3B"], CHUNKS, {}, FakeLLM(reply))
+    assert [s.needs_review for s in d.statements] == [False, True]
+    assert d.statements[1].label is StatementLabel.PROPOSAL
+
+
+def test_bad_json_is_retried_once_then_marked_needs_input():
+    good = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    d = generate_section(RECIPE["1"], CHUNKS, {}, FakeLLM("oops", good))
+    assert d.status == "generated"
+    d2 = generate_section(RECIPE["1"], CHUNKS, {}, FakeLLM("oops"))
+    assert d2.status == "needs_input"
+
+
+def test_empty_reply_means_needs_input():
+    assert generate_section(RECIPE["1"], CHUNKS, {}, FakeLLM("[]")).status == "needs_input"
+
+
+def test_truncation_is_flagged_not_silent():
+    big = [InputChunk(i, "gui_input", None, "x" * 60) for i in range(1, 6)]
+    reply = _json({"text": "Something.", "label": "proposal"})
+    d = generate_section(RECIPE["3B"], big, {}, FakeLLM(reply), max_chars=130)
+    assert any(s.review_reason == "input truncated" for s in d.statements)
+
+
+def test_decision_overrides_are_validated():
+    reply = _json({"text": "Duty cycle shall be 5 to 100 percent.", "label": "decision",
+                   "decision_key": "duty_cycle_range"})
+    d = generate_section(RECIPE["4"], CHUNKS, {"duty_cycle_range": "5 to 100 percent"},
+                         FakeLLM(reply))
+    assert d.statements[0].label is StatementLabel.DECISION and not d.statements[0].needs_review
+
+
+def test_generate_srs_skips_driver_section_without_driver_input_and_summarizes():
+    gui_only = [c for c in CHUNKS if c.input_type != "driver_input"]
+    reply = _json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9]})
+    drafts = generate_srs_from_chunks(gui_only, FakeLLM(reply))
+    assert "3A" not in [d.section_id for d in drafts]
+    s = summarize(drafts)
+    assert s["sections"] == len(drafts) and s["statements"] > 0
+    assert set(s) == {"sections", "sections_needing_input", "statements",
+                      "by_label", "needs_review"}
+
+
+def test_load_decisions_file(tmp_path):
+    p = tmp_path / "d.json"
+    p.write_text(json.dumps({"decisions": {"a": 1, "b": "two"}}), encoding="utf-8")
+    assert load_decisions_file(p) == {"a": "1", "b": "two"}
+
