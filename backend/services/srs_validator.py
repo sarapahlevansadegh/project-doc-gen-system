@@ -60,7 +60,7 @@ also each every their there from into during using used than then only such othe
 make makes made which where while does your upon about between within without least any all can may
 one two three four five six seven eight nine ten the and for are not has its column value""".split())
 
-MIN_QUOTE_CHARS = 12      # shorter than this proves nothing
+MIN_QUOTE_CHARS = 12      # a shorter quote proves nothing, unless it carries the sentence's numbers
 MIN_SHARED_WORDS = 2      # words the quote and the sentence must share
 
 
@@ -71,23 +71,56 @@ def _content_words(text: str) -> set[str]:
     }
 
 
+def _plain_numbers(text: str) -> set[str]:
+    return set(re.findall(r"\d+(?:\.\d+)?", text))
+
+
+def _quote_in_chunk(quote: str, chunk: str) -> bool:
+    """True when the quote is in the chunk, ignoring case, spacing and table bars.
+
+    A table row can merge cells ("Threshold (EMG) Threshold(Pressure) | 150uv 90mmHg"),
+    and a model then quotes "Threshold (EMG) | 150uv". So the words of the quote may also
+    appear in order, close together: every word must be there, nothing out of order.
+    """
+    if _squash(quote) in _squash(chunk):
+        return True
+    want = re.findall(r"[a-z0-9]+", quote.lower())
+    have = re.findall(r"[a-z0-9]+", chunk.lower())
+    if len(want) < 2:
+        return False
+    window = len(want) * 2 + 2
+    for start, word in enumerate(have):
+        if word != want[0]:
+            continue
+        pos, last = 1, start
+        for j in range(start + 1, min(len(have), start + window)):
+            if have[j] == want[pos]:
+                pos, last = pos + 1, j
+                if pos == len(want):
+                    return True
+    return False
+
+
 def _check_quote(statement: Statement, evidence: list[str]) -> str | None:
     """Reason the quote does not back the sentence, or None when it does.
 
     The quote must be copied from a cited chunk (so the model cannot cite a chunk it did
     not read) and must share words with the sentence (so it cannot cite an unrelated line,
-    such as the header of an empty table).
+    such as the header of an empty table). A table row such as "Trials | 5" is short, but
+    when it carries every number of the sentence and one word of its name, that is proof.
     """
     quote = (statement.quote or "").strip()
     if not quote:
         return "no supporting quote from the cited chunks"
-    squashed = _squash(quote)
-    if len(squashed) < MIN_QUOTE_CHARS:
-        return "supporting quote is too short to prove anything"
-    if not any(squashed in _squash(e) for e in evidence):
+    if not any(_quote_in_chunk(quote, e) for e in evidence):
         return "supporting quote not found in the cited chunks"
-    wanted = min(MIN_SHARED_WORDS, len(_content_words(statement.text)))
-    if len(_content_words(quote) & _content_words(statement.text)) < wanted:
+    numbers = _plain_numbers(statement.text)
+    carries_numbers = bool(numbers) and numbers <= _plain_numbers(quote)
+    if len(_squash(quote)) < MIN_QUOTE_CHARS and not carries_numbers:
+        return "supporting quote is too short to prove anything"
+    shared = len(_content_words(quote) & _content_words(statement.text))
+    wanted = 1 if carries_numbers else min(MIN_SHARED_WORDS, len(_content_words(statement.text)))
+    if shared < wanted:
         return "supporting quote does not match the sentence"
     return None
 

@@ -107,3 +107,34 @@ def test_names_present_in_the_chunk_are_accepted():
     s = _s("The Duty Cycle control and the WiFi icon appear after the Splash Page.",
            StatementLabel.INPUT, chunk_ids=[5])
     assert validate_statement(s, chunks).label is StatementLabel.INPUT
+
+
+def test_short_table_row_quotes_are_proof_when_they_carry_the_numbers():
+    table = ("| No. | Parameter/Setting | Default Value/Setting |\n"
+             "| 6 | Trials | 2-99 | 1 |\n"
+             "| 3 | Threshold (EMG) Threshold(Pressure) | 150uv 90mmHg |")
+    chunks = {5: table}
+
+    def check(text, quote):
+        s = _s(text, StatementLabel.INPUT, chunk_ids=[5]).model_copy(update={"quote": quote})
+        return validate_statement(s, chunks, require_quote=True)
+
+    assert not check("Parameter: Trials; Range: 2-99; Step: 1; Description: Number of trials.",
+                     "Trials | 2-99 | 1").needs_review
+    # a merged cell: the quote keeps its words in order, close together
+    assert not check("Parameter: Threshold (EMG); Default Value: 150uv",
+                     "Threshold (EMG) | 150uv").needs_review
+    # a quote that carries other numbers than the sentence is not proof
+    assert check("Parameter: Trials; Range: 2-99; Step: 1", "Trials | 5").needs_review
+    # words scattered over the chunk do not make a quote
+    assert "not found" in check("Parameter: Trials; Default Value: 90",
+                                "Trials 90 Threshold").review_reason
+
+
+def test_a_header_only_quote_still_fails_for_a_sentence_without_numbers():
+    header = "Error Messages\n| Description | Error Text | Audible Warning |"
+    s = _s("The software shall display an error message if the auto-threshold procedure "
+           "is initiated without a valid EMG signal.", StatementLabel.INPUT, chunk_ids=[9])
+    s = s.model_copy(update={"quote": "| Description | Error Text | Audible Warning |"})
+    out = validate_statement(s, {9: header}, require_quote=True)
+    assert out.needs_review and "does not match" in out.review_reason
