@@ -18,6 +18,8 @@ LLM choice (values come from the shell or from the repo's .env):
 Other knobs: DOCGEN_SRS_MAX_TOKENS (output per section), DOCGEN_SRS_MAX_CHARS
 (input per section).
 
+To test a few sections cheaply, add --only 4,6 (section ids, comma separated).
+
 Progress is saved after every section to <out>.partial.json. If a run stops (timeout, rate
 limit, Ctrl+C), run the same command again and finished sections are reused, not paid for
 twice. Use --fresh to ignore the saved progress. The partial file is deleted after a full run.
@@ -101,7 +103,8 @@ def save_checkpoint(path: Path, device_id: uuid.UUID, done: dict[str, SectionDra
 
 
 async def main(device_id: uuid.UUID, decisions_path: Path | None, out: Path,
-               include_optional: bool, fresh: bool = False) -> int:
+               include_optional: bool, fresh: bool = False,
+               only: set[str] | None = None) -> int:
     async with AsyncSessionLocal() as db:
         chunks = await load_input_chunks(db, device_id)
     if not chunks:
@@ -129,7 +132,8 @@ async def main(device_id: uuid.UUID, decisions_path: Path | None, out: Path,
         print(f"  saved section {draft.section_id} ({draft.status})")
 
     drafts = generate_srs_from_chunks(
-        chunks, llm, decisions, include_optional, done=dict(done), on_section=remember
+        chunks, llm, decisions, include_optional, done=dict(done), on_section=remember,
+        only=only,
     )
     out.write_text(
         json.dumps([d.model_dump(mode="json") for d in drafts], ensure_ascii=False, indent=2),
@@ -152,9 +156,18 @@ if __name__ == "__main__":
     parser.add_argument("--decisions", type=Path, default=None)
     parser.add_argument("--out", type=Path, default=Path("srs_draft.json"))
     parser.add_argument("--include-optional", action="store_true")
+    parser.add_argument("--only", default=None,
+                        help="comma separated section ids to generate, e.g. 4,6")
     parser.add_argument("--fresh", action="store_true",
                         help="ignore saved progress and generate every section again")
     args = parser.parse_args()
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "WARNING"))
+    only = {x.strip() for x in args.only.split(",") if x.strip()} if args.only else None
+    if only:
+        from services.srs_recipes import SRS_RECIPES
+        unknown = only - {r.id for r in SRS_RECIPES}
+        if unknown:
+            raise SystemExit(f"Unknown section id(s): {sorted(unknown)}. "
+                             f"Valid: {[r.id for r in SRS_RECIPES]}")
     sys.exit(asyncio.run(main(args.device_id, args.decisions, args.out,
-                              args.include_optional, args.fresh)))
+                              args.include_optional, args.fresh, only)))

@@ -253,3 +253,24 @@ def test_a_reply_cut_off_in_the_middle_keeps_the_finished_sentences():
     assert d.status == "generated"
     assert not d.statements[0].needs_review
     assert d.statements[-1].review_reason == "output truncated"
+
+
+def test_only_limits_the_run_to_the_chosen_sections():
+    llm = FakeLLM(_json({"text": "Class IV laser.", "label": "input", "chunk_ids": [9],
+                         "quote": LASER_QUOTE}))
+    drafts = generate_srs_from_chunks(CHUNKS, llm, only={"1"})
+    assert [d.section_id for d in drafts] == ["1"] and len(llm.prompts) == 1
+
+
+def test_chunk_ids_written_with_the_c_prefix_are_accepted():
+    from services.srs_generator import salvage_statements
+    raw = ('```json\n[{"text": "Class IV laser.", "label": "input", "chunk_ids": [C9, C7], '
+           '"decision_key": null, "quote": "' + LASER_QUOTE + '"}]\n```')
+    [s] = parse_statements(raw)
+    assert s.chunk_ids == [9, 7]
+    item = ('{"text": "Class IV laser.", "label": "input", "chunk_ids": [C9], '
+            '"decision_key": null, "quote": "' + LASER_QUOTE + '"}')
+    cut = "[" + item + ", " + item[:40]                # second item is cut in half
+    assert len(salvage_statements(cut)) == 1           # also when the reply is cut off
+    d = generate_section(RECIPE["1"], CHUNKS, {}, FakeLLM(raw))
+    assert d.status == "generated" and not d.statements[0].needs_review

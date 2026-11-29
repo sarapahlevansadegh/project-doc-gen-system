@@ -75,7 +75,7 @@ _RULES = """Rules:
 - Use only facts found in the INPUT CHUNKS or in the ENGINEER DECISIONS below. Never use outside knowledge about this device.
 - Write short, testable sentences ("The software shall ..." or "Capability to ...").
 - Return ONLY a JSON array. Each item: {"text": string, "label": "input" | "decision" | "general_rule" | "proposal", "chunk_ids": [integer], "decision_key": string or null, "quote": string or null}
-- label "input": cite every chunk id the sentence relies on (the number after C). Every number in the sentence must appear in a cited chunk. Also give "quote": the exact words, copied letter for letter from one cited chunk (10 to 200 characters), that state the fact. A quote that is not in the chunk, or that is only a table header or a title, rejects the sentence.
+- label "input": cite every chunk id the sentence relies on (the number after C, written as a plain integer such as 553, never C553). Every number in the sentence must appear in a cited chunk. Also give "quote": the exact words, copied letter for letter from one cited chunk (10 to 200 characters), that state the fact. A quote that is not in the chunk, or that is only a table header or a title, rejects the sentence.
 - label "decision": when an engineer decision answers the point, cite its key and use its value. Engineer decisions override the chunks.
 - label "general_rule": only for sentences that fit any device and contain no numbers. Ranges, default values, error messages and platform details (language, compiler, operating system, hardware) belong to one device: never label them general_rule and never invent them.
 - label "proposal": for anything that seems needed but the inputs do not say. Never state it as a fact.
@@ -150,11 +150,22 @@ Return ONLY the JSON array.
     return prefix, suffix
 
 
+_CHUNK_IDS = re.compile(r'("chunk_ids"\s*:\s*\[)([^\]]*)(\])')
+
+
+def _plain_chunk_ids(text: str) -> str:
+    """Turn [C553, C9] into [553, 9]: some models copy the C from the chunk label."""
+    return _CHUNK_IDS.sub(
+        lambda m: m.group(1) + re.sub(r"\bC(\d+)\b", r"\1", m.group(2)) + m.group(3), text
+    )
+
+
 def parse_statements(raw: str) -> list[Statement]:
     text = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL).strip()  # reasoning models
     fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", text, re.DOTALL)
     if fence:
         text = fence.group(1)
+    text = _plain_chunk_ids(text)
     try:
         data = json.loads(text)
     except ValueError:
@@ -193,6 +204,7 @@ def salvage_statements(raw: str) -> list[Statement]:
     start = text.find("[")
     if start == -1:
         return []
+    text = _plain_chunk_ids(text)
     decoder = json.JSONDecoder()
     items: list[dict] = []
     pos = start + 1
@@ -342,18 +354,22 @@ def generate_srs_from_chunks(
     max_chars: int = MAX_INPUT_CHARS,
     done: dict[str, SectionDraft] | None = None,
     on_section: Callable[[SectionDraft], None] | None = None,
+    only: set[str] | None = None,
 ) -> list[SectionDraft]:
     """Generate every section in order.
 
     `done` holds sections saved by an earlier run; finished ones are reused and not sent to
     the model again. `on_section` is called after each newly generated section so the caller
-    can save progress (a timeout later in the run then loses nothing).
+    can save progress (a timeout later in the run then loses nothing). `only` limits the run
+    to those section ids (for a cheap test of a few sections).
     """
     decisions = decisions or {}
     done = done or {}
     available = {c.input_type for c in chunks}
     drafts: list[SectionDraft] = []
     for r in recipes_for_device(available, include_optional):
+        if only is not None and r.id not in only:
+            continue
         saved = done.get(r.id)
         if saved is not None and is_finished(saved):
             drafts.append(saved)
